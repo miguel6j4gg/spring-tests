@@ -1,23 +1,15 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import {
+  Empleado,
+  Equipo,
+  MantenimientoResponse
+} from '../../../models/skylight.models';
+import { CatalogoService } from '../../../services/catalogo.service';
+import { EquipoService } from '../../../services/equipo.service';
+import { MantenimientoService } from '../../../services/mantenimiento.service';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
-
-interface MantenimientoRow {
-  id: string;
-  tipoCliente: string;
-  cliente: string;
-  documento: string;
-  correo: string;
-  telefono: string;
-  equipo: string;
-  marca: string;
-  modelo: string;
-  tipo: string;
-  horometro: number;
-  fechaSolicitada: string;
-  descripcion: string;
-  estado: string;
-}
 
 @Component({
   selector: 'app-mantenimiento-list',
@@ -26,65 +18,116 @@ interface MantenimientoRow {
   templateUrl: './mantenimiento-list.html',
   styleUrl: './mantenimiento-list.css'
 })
-export class MantenimientoList {
-  registros: MantenimientoRow[] = [
-    {
-      id: 'MNT-001',
-      tipoCliente: 'Empresa',
-      cliente: 'Textil Los Andes S.A.',
-      documento: '20111222333',
-      correo: 'mantenimiento@losandes.pe',
-      telefono: '987445566',
-      equipo: 'Generador trifásico',
-      marca: 'Cummins',
-      modelo: 'C250D5',
-      tipo: 'Preventivo',
-      horometro: 1250.5,
-      fechaSolicitada: '2026-11-20',
-      descripcion: 'Mantenimiento preventivo de 250 horas, cambio de filtros y aceite.',
-      estado: 'Programado'
-    },
-    {
-      id: 'MNT-002',
-      tipoCliente: 'Empresa',
-      cliente: 'Clínica San Martín',
-      documento: '20444555666',
-      correo: 'infraestructura@sanmartin.pe',
-      telefono: '912887766',
-      equipo: 'Generador trifásico',
-      marca: 'Perkins',
-      modelo: 'P200',
-      tipo: 'Correctivo',
-      horometro: 3420,
-      fechaSolicitada: '2026-11-18',
-      descripcion: 'Equipo no arranca, posible falla en batería y precalentador.',
-      estado: 'En atención'
-    },
-    {
-      id: 'MNT-003',
-      tipoCliente: 'Persona natural',
-      cliente: 'Pesquera del Sur',
-      documento: '20777888999',
-      correo: 'operaciones@pesquerasur.pe',
-      telefono: '956123789',
-      equipo: 'Torre de iluminación',
-      marca: 'Atlas Copco',
-      modelo: 'HiLight V5',
-      tipo: 'Preventivo',
-      horometro: 800,
-      fechaSolicitada: '2026-11-25',
-      descripcion: 'Revisión de luminarias y motor auxiliar.',
-      estado: 'Pendiente'
-    }
-  ];
+export class MantenimientoList implements OnInit {
+  private mantenimientoService = inject(MantenimientoService);
+  private equipoService = inject(EquipoService);
+  private catalogoService = inject(CatalogoService);
+  private cdr = inject(ChangeDetectorRef);
 
-  seleccionado: MantenimientoRow | null = null;
+  registros: MantenimientoResponse[] = [];
+  mapaEquipos = new Map<number, Equipo>();
+  mapaEmpleados = new Map<number, Empleado>();
 
-  ver(item: MantenimientoRow): void {
+  cargando = true;
+  procesando = false;
+  errorServidor = '';
+  mensajeExito = '';
+  seleccionado: MantenimientoResponse | null = null;
+
+  ngOnInit(): void {
+    this.cargarDatos();
+  }
+
+  cargarDatos(): void {
+    this.cargando = true;
+    this.errorServidor = '';
+
+    forkJoin({
+      mantenimientos: this.mantenimientoService.listar(),
+      equipos: this.equipoService.listar(),
+      empleados: this.catalogoService.listarEmpleados()
+    }).subscribe({
+      next: ({ mantenimientos, equipos, empleados }) => {
+        this.mapaEquipos.clear();
+        for (const eq of equipos) {
+          this.mapaEquipos.set(eq.id, eq);
+        }
+        this.mapaEmpleados.clear();
+        for (const emp of empleados) {
+          this.mapaEmpleados.set(emp.id, emp);
+        }
+        this.registros = [...mantenimientos].sort((a, b) => b.id - a.id);
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.errorServidor =
+          'No se pudo cargar el listado desde http://localhost:8080/mantenimientos. Verifique que el backend esté activo.';
+        this.cargando = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  nombreEquipo(item: MantenimientoResponse): string {
+    const eq = this.mapaEquipos.get(item.equipoId);
+    return eq ? `${eq.codigo} — ${eq.nombre}` : item.codigoEquipo;
+  }
+
+  modeloEquipo(item: MantenimientoResponse): string {
+    const eq = this.mapaEquipos.get(item.equipoId);
+    return eq ? `${eq.modelo} (${eq.ubicacion})` : '—';
+  }
+
+  nombreTecnico(item: MantenimientoResponse): string {
+    if (!item.empleadoId) return 'Sin asignar';
+    const emp = this.mapaEmpleados.get(item.empleadoId);
+    return emp ? `${emp.nombre} ${emp.apellido}` : `Técnico #${item.empleadoId}`;
+  }
+
+  cargoTecnico(item: MantenimientoResponse): string {
+    if (!item.empleadoId) return '—';
+    const emp = this.mapaEmpleados.get(item.empleadoId);
+    return emp ? `${emp.cargo} (DNI: ${emp.dni})` : '—';
+  }
+
+  estadoMantenimiento(item: MantenimientoResponse): string {
+    return item.fechaRealizado ? 'Realizado' : 'Programado';
+  }
+
+  claseEstado(item: MantenimientoResponse): string {
+    return item.fechaRealizado ? 'badge badge-success' : 'badge badge-info';
+  }
+
+  ver(item: MantenimientoResponse): void {
+    this.mensajeExito = '';
     this.seleccionado = item;
   }
 
   cerrar(): void {
     this.seleccionado = null;
+  }
+
+  marcarRealizadoHoy(item: MantenimientoResponse): void {
+    this.procesando = true;
+    this.errorServidor = '';
+    const hoy = new Date().toLocaleDateString('en-CA');
+
+    this.mantenimientoService.actualizarFechaRealizado(item.id, hoy).subscribe({
+      next: (actualizado) => {
+        this.procesando = false;
+        this.seleccionado = actualizado;
+        this.registros = this.registros.map((r) =>
+          r.id === actualizado.id ? actualizado : r
+        );
+        this.mensajeExito = `Orden MNT-${actualizado.id} actualizada con fecha de ejecución ${hoy}.`;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.procesando = false;
+        this.errorServidor = 'No se pudo actualizar la fecha de realización.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 }

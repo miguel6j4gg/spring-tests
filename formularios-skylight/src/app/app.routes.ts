@@ -12,9 +12,9 @@ export const routes: Routes = [
       import('./pages/inicio/inicio').then(m => m.Inicio)
   },
   {
-    path: 'cotizacion',
+    path: 'equipos',
     loadChildren: () =>
-      import('./pages/cotizacion/cotizacion.routes').then(m => m.COTIZACION_ROUTES)
+      import('./pages/equipos/equipos.routes').then(m => m.EQUIPOS_ROUTES)
   },
   {
     path: 'alquiler',
@@ -25,6 +25,11 @@ export const routes: Routes = [
     path: 'mantenimiento',
     loadChildren: () =>
       import('./pages/mantenimiento/mantenimiento.routes').then(m => m.MANTENIMIENTO_ROUTES)
+  },
+  {
+    path: 'cotizacion',
+    loadChildren: () =>
+      import('./pages/cotizacion/cotizacion.routes').then(m => m.COTIZACION_ROUTES)
   },
   {
     path: '**',

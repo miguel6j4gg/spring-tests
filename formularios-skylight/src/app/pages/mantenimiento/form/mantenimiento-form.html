@@ -4,208 +4,170 @@
 
     <div class="form-header">
       <span class="eyebrow">SERVICIO TÉCNICO</span>
-      <h1>Solicitud de mantenimiento</h1>
+      <h1>Programar mantenimiento técnico</h1>
       <p>
-        Registra tu solicitud para recibir atención técnica
-        de nuestros especialistas.
+        Registra una orden de mantenimiento (Cabecera - Detalle) asignando equipo,
+        especialista responsable e insumos de almacén desde PostgreSQL.
       </p>
     </div>
 
+    @if (cargandoCatalogos) {
+      <div class="notice">Cargando flota de equipos, especialistas técnicos y repuestos desde la base de datos...</div>
+    }
+
     <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
 
-      <h3 class="section-title">01. Información del cliente</h3>
+      <h3 class="section-title">01. Equipo y programación (Cabecera)</h3>
 
       <div class="form-grid">
 
-        <div class="field">
-          <label>Tipo de cliente *</label>
-          <select formControlName="tipoCliente">
-            <option value="empresa">Empresa</option>
-            <option value="persona">Persona natural</option>
+        <div class="field full">
+          <label>Equipo a intervenir *</label>
+          <select
+            formControlName="equipoId"
+            [class.invalid]="tieneError('equipoId')"
+          >
+            <option [ngValue]="null">Seleccione un equipo de la flota</option>
+            @for (eq of equipos; track eq.id) {
+              <option [ngValue]="eq.id">
+                {{ eq.codigo }} — {{ eq.nombre }} ({{ eq.modelo }} · {{ eq.horometro }} h · {{ eq.ubicacion }})
+              </option>
+            }
           </select>
-        </div>
-
-        <div class="field">
-          <label>Nombre o razón social *</label>
-          <input
-            type="text"
-            formControlName="nombreCliente"
-            placeholder="Nombre del cliente"
-            [class.invalid]="tieneError('nombreCliente')"
-          >
-          @if (tieneError('nombreCliente')) {
-            <span class="error">Ingrese al menos 3 caracteres.</span>
+          @if (tieneError('equipoId')) {
+            <span class="error">Seleccione el equipo que recibirá mantenimiento.</span>
           }
         </div>
 
         <div class="field">
-          <label>RUC o DNI *</label>
-          <input
-            type="text"
-            formControlName="documento"
-            maxlength="11"
-            inputmode="numeric"
-            placeholder="8 u 11 dígitos"
-            [class.invalid]="tieneError('documento')"
+          <label>Técnico especialista responsable *</label>
+          <select
+            formControlName="empleadoId"
+            [class.invalid]="tieneError('empleadoId')"
           >
-          @if (tieneError('documento')) {
-            <span class="error">Ingrese un DNI de 8 o RUC de 11 dígitos.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Correo electrónico *</label>
-          <input
-            type="email"
-            formControlName="correo"
-            placeholder="correo@empresa.com"
-            [class.invalid]="tieneError('correo')"
-          >
-          @if (tieneError('correo')) {
-            <span class="error">Ingrese un correo válido.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Teléfono celular *</label>
-          <input
-            type="tel"
-            formControlName="telefono"
-            maxlength="9"
-            inputmode="numeric"
-            placeholder="9XXXXXXXX"
-            [class.invalid]="tieneError('telefono')"
-          >
-          @if (tieneError('telefono')) {
-            <span class="error">Ingrese un celular válido de 9 dígitos.</span>
-          }
-        </div>
-
-      </div>
-
-      <h3 class="section-title">02. Información del equipo</h3>
-
-      <div class="form-grid">
-
-        <div class="field">
-          <label>Tipo de equipo *</label>
-          <select formControlName="tipoEquipo">
-            <option value="">Seleccione</option>
-            <option value="monofasico">Generador monofásico</option>
-            <option value="trifasico">Generador trifásico</option>
-            <option value="torre_iluminacion">Torre de iluminación</option>
-            <option value="otro">Otro equipo</option>
+            <option [ngValue]="null">Seleccione un técnico</option>
+            @for (emp of empleados; track emp.id) {
+              <option [ngValue]="emp.id">
+                {{ emp.nombre }} {{ emp.apellido }} — {{ emp.cargo }}
+              </option>
+            }
           </select>
-          @if (tieneError('tipoEquipo')) {
-            <span class="error">Seleccione el tipo de equipo.</span>
+          @if (tieneError('empleadoId')) {
+            <span class="error">Asigne un técnico especialista.</span>
           }
         </div>
-
-        <div class="field">
-          <label>Marca *</label>
-          <input
-            type="text"
-            formControlName="marca"
-            placeholder="Ej. Perkins, Cummins, etc."
-            [class.invalid]="tieneError('marca')"
-          >
-          @if (tieneError('marca')) {
-            <span class="error">Ingrese la marca del equipo.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Modelo *</label>
-          <input
-            type="text"
-            formControlName="modelo"
-            placeholder="Modelo del generador"
-            [class.invalid]="tieneError('modelo')"
-          >
-          @if (tieneError('modelo')) {
-            <span class="error">Ingrese el modelo del equipo.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Horómetro actual *</label>
-          <input
-            type="number"
-            formControlName="horometro"
-            min="0"
-            max="1000000"
-            step="0.1"
-            placeholder="Ej. 1250.5"
-            [class.invalid]="tieneError('horometro')"
-          >
-          @if (tieneError('horometro')) {
-            <span class="error">Ingrese un horómetro igual o mayor a cero.</span>
-          }
-        </div>
-
-      </div>
-
-      <h3 class="section-title">03. Detalles del servicio</h3>
-
-      <div class="form-grid">
 
         <div class="field">
           <label>Tipo de mantenimiento *</label>
-          <select formControlName="tipoMantenimiento">
-            <option value="">Seleccione</option>
-            <option value="preventivo">Preventivo</option>
-            <option value="correctivo">Correctivo</option>
+          <select formControlName="tipo">
+            <option value="Preventivo">Preventivo</option>
+            <option value="Correctivo">Correctivo</option>
           </select>
-          @if (tieneError('tipoMantenimiento')) {
-            <span class="error">Seleccione el tipo de mantenimiento.</span>
+        </div>
+
+        <div class="field">
+          <label>Fecha programada *</label>
+          <input
+            type="date"
+            formControlName="fechaProgramada"
+            [min]="manana"
+            [class.invalid]="tieneError('fechaProgramada')"
+          >
+          <span class="hint">Regla de negocio del backend: debe programarse a partir de mañana.</span>
+          @if (tieneError('fechaProgramada')) {
+            <span class="error">La fecha programada debe ser posterior al día de hoy.</span>
           }
         </div>
 
         <div class="field">
-          <label>Fecha solicitada *</label>
+          <label>Motivo / Observación general *</label>
           <input
-            type="date"
-            formControlName="fechaSolicitada"
-            [min]="hoy"
-            [class.invalid]="tieneError('fechaSolicitada')"
+            type="text"
+            formControlName="observaciones"
+            placeholder="Ej. Mantenimiento preventivo de 250 horas"
+            [class.invalid]="tieneError('observaciones')"
           >
-          @if (tieneError('fechaSolicitada')) {
-            <span class="error">La fecha no puede ser anterior a hoy.</span>
+          @if (tieneError('observaciones')) {
+            <span class="error">Ingrese un motivo entre 8 y 250 caracteres.</span>
+          }
+        </div>
+
+      </div>
+
+      <h3 class="section-title">02. Actividad técnica y repuestos (Detalle)</h3>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Cantidad de intervenciones / kits *</label>
+          <input
+            type="number"
+            formControlName="cantidad"
+            min="1"
+            max="100"
+            [class.invalid]="tieneError('cantidad')"
+          >
+          @if (tieneError('cantidad')) {
+            <span class="error">Ingrese una cantidad mayor o igual a 1.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Protocolo / Nota técnica</label>
+          <input
+            type="text"
+            formControlName="observacionesDetalle"
+            placeholder="Observación de ejecución técnica"
+          >
+        </div>
+
+        <div class="field full">
+          <label>Descripción detallada del trabajo a realizar *</label>
+          <textarea
+            formControlName="descripcionDetalle"
+            placeholder="Describa las tareas técnicas, diagnóstico o componentes a reemplazar..."
+            [class.invalid]="tieneError('descripcionDetalle')"
+          ></textarea>
+          @if (tieneError('descripcionDetalle')) {
+            <span class="error">La descripción técnica debe tener entre 10 y 300 caracteres.</span>
           }
         </div>
 
         <div class="field full">
-          <label>Descripción de la falla o trabajo requerido *</label>
-          <textarea
-            formControlName="descripcion"
-            placeholder="Describa el problema, los síntomas o el mantenimiento requerido..."
-            [class.invalid]="tieneError('descripcion')"
-          ></textarea>
-          @if (tieneError('descripcion')) {
-            <span class="error">La descripción debe tener entre 10 y 500 caracteres.</span>
-          }
+          <label>Repuestos e insumos requeridos (opcional)</label>
+          <div class="checkbox-grid">
+            @for (prod of productos; track prod.id) {
+              <label class="checkbox-card" [class.selected]="estaSeleccionado(prod.id)">
+                <input
+                  type="checkbox"
+                  [checked]="estaSeleccionado(prod.id)"
+                  (change)="alternarProducto(prod.id, $any($event.target).checked)"
+                >
+                <span class="checkbox-info">
+                  <strong>{{ prod.codigo }} · {{ prod.nombre }}</strong>
+                  <small>{{ prod.categoria }} — Stock disponible: {{ prod.stock }}</small>
+                </span>
+              </label>
+            }
+          </div>
         </div>
 
       </div>
 
-      <div class="notice">
-        <strong>Importante:</strong>
-        Para una evaluación técnica adecuada, registre el horómetro
-        actual del generador y describa detalladamente el problema
-        o trabajo requerido.
-      </div>
+      @if (errorServidor) {
+        <div class="error-message">{{ errorServidor }}</div>
+      }
 
       @if (enviado) {
         <div class="success-message">
-          ✓ Solicitud de mantenimiento registrada correctamente.
-          Los datos fueron enviados a la consola.
+          ✓ Orden de mantenimiento y sus detalles registrados en PostgreSQL. Redirigiendo...
         </div>
       }
 
       <div class="form-actions">
         <a routerLink=".." class="btn btn-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary">
-          Enviar solicitud →
+        <button type="submit" class="btn btn-primary" [disabled]="guardando">
+          {{ guardando ? 'Guardando...' : 'Programar mantenimiento →' }}
         </button>
       </div>
 

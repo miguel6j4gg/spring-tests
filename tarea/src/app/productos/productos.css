@@ -1,0 +1,39 @@
+.vista-container {
+  background-color: #ffffff;
+  border: 1px solid #f9fbfd;
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.vista-container h2 {
+  color: #0f2f6d;
+  margin-bottom: 20px;
+  font-size: 1.4rem;
+}
+
+.tabla-productos {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla-productos th,
+.tabla-productos td {
+  padding: 10px 14px;
+  border-bottom: 1px solid hsl(240, 46%, 39%);
+  text-align: left;
+  font-size: 0.95rem;
+}
+
+.tabla-productos th {
+  background-color: #101c35;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.tabla-productos tbody tr:nth-child(even) {
+  background-color: #e9f0f7;
+}
+
+.tabla-productos tbody tr:hover {
+  background-color: #e5f1fc;
+}

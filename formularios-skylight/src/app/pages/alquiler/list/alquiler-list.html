@@ -4,41 +4,62 @@
       <div>
         <span class="eyebrow">SERVICIO DE ALQUILER</span>
         <h1>Alquileres registrados</h1>
-        <p>Listado de solicitudes de alquiler de equipos.</p>
+        <p>Contratos cabecera-detalle sincronizados con PostgreSQL.</p>
       </div>
-      <a routerLink="registrar" class="btn btn-primary">+ Registrar</a>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" (click)="cargarDatos()">Actualizar</button>
+        <a routerLink="registrar" class="btn btn-primary">+ Registrar alquiler</a>
+      </div>
     </div>
+
+    @if (mensajeExito) {
+      <div class="success-message" style="margin-top: 0; margin-bottom: 18px;">
+        ✓ {{ mensajeExito }}
+      </div>
+    }
+
+    @if (errorServidor) {
+      <div class="error-message" style="margin-top: 0; margin-bottom: 18px;">
+        {{ errorServidor }}
+      </div>
+    }
 
     <div class="table-wrapper">
       <table>
         <thead>
           <tr>
             <th>Código</th>
-            <th>Empresa</th>
-            <th>RUC</th>
-            <th>Potencia (kW)</th>
+            <th>Cliente / Empresa</th>
+            <th>RUC / Doc.</th>
+            <th>Equipo asignado</th>
             <th>Periodo</th>
-            <th>Modalidad</th>
+            <th>Lugar</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
-          @for (item of registros; track item.id) {
+          @if (cargando) {
             <tr>
-              <td>{{ item.id }}</td>
-              <td>{{ item.empresa }}</td>
-              <td>{{ item.ruc }}</td>
-              <td>{{ item.potencia }}</td>
-              <td>{{ item.fechaInicio }} al {{ item.fechaFin }}</td>
-              <td>{{ item.modalidad }}</td>
-              <td><span class="badge">{{ item.estado }}</span></td>
-              <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+              <td colspan="8" class="empty">Consultando contratos de alquiler en la base de datos...</td>
             </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="empty">No hay alquileres registrados.</td>
-            </tr>
+          } @else {
+            @for (item of registros; track item.id) {
+              <tr>
+                <td><strong>ALQ-{{ item.id }}</strong></td>
+                <td>{{ nombreCliente(item) }}</td>
+                <td>{{ documentoCliente(item) }}</td>
+                <td>{{ resumenEquipos(item) }}</td>
+                <td>{{ item.fechaInicio }} al {{ item.fechaFin }}</td>
+                <td>{{ lugarPrincipal(item) }}</td>
+                <td><span [class]="claseEstado(item.estado)">{{ textoEstado(item.estado) }}</span></td>
+                <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty">No hay alquileres registrados en la base de datos.</td>
+              </tr>
+            }
           }
         </tbody>
       </table>
@@ -48,22 +69,48 @@
 
 @if (seleccionado) {
   <app-modal
-    [eyebrow]="'DETALLE ' + seleccionado.id"
-    [title]="seleccionado.empresa"
-    [subtitle]="'Alquiler del ' + seleccionado.fechaInicio + ' al ' + seleccionado.fechaFin"
+    [eyebrow]="'CONTRATO ALQ-' + seleccionado.id"
+    [title]="nombreCliente(seleccionado)"
+    [subtitle]="'Vigencia del ' + seleccionado.fechaInicio + ' al ' + seleccionado.fechaFin"
     (closed)="cerrar()"
   >
-    <div class="detail"><span>RUC</span><strong>{{ seleccionado.ruc }}</strong></div>
-    <div class="detail"><span>Contacto</span><strong>{{ seleccionado.contacto }}</strong></div>
-    <div class="detail"><span>Correo</span><strong>{{ seleccionado.correo }}</strong></div>
-    <div class="detail"><span>Teléfono</span><strong>{{ seleccionado.telefono }}</strong></div>
-    <div class="detail"><span>Potencia</span><strong>{{ seleccionado.potencia }} kW</strong></div>
-    <div class="detail"><span>Tipo generador</span><strong>{{ seleccionado.tipoGenerador }}</strong></div>
-    <div class="detail"><span>Fecha inicio</span><strong>{{ seleccionado.fechaInicio }}</strong></div>
-    <div class="detail"><span>Fecha fin</span><strong>{{ seleccionado.fechaFin }}</strong></div>
-    <div class="detail"><span>Modalidad</span><strong>{{ seleccionado.modalidad }}</strong></div>
-    <div class="detail"><span>Estado</span><strong>{{ seleccionado.estado }}</strong></div>
-    <div class="detail full"><span>Ubicación</span><strong>{{ seleccionado.ubicacion }}</strong></div>
-    <div class="detail full"><span>Descripción</span><strong>{{ seleccionado.descripcion }}</strong></div>
+    <div class="detail"><span>Documento / RUC</span><strong>{{ documentoCliente(seleccionado) }}</strong></div>
+    <div class="detail"><span>Estado contrato</span><strong>{{ textoEstado(seleccionado.estado) }}</strong></div>
+    <div class="detail"><span>Correo contacto</span><strong>{{ seleccionado.entidadCorreo || '—' }}</strong></div>
+    <div class="detail"><span>Teléfono</span><strong>{{ telefonoCliente(seleccionado) }}</strong></div>
+    <div class="detail"><span>Garantía</span><strong>$ {{ seleccionado.montoGarantia }} ({{ seleccionado.tipoGarantia || 'estándar' }})</strong></div>
+    <div class="detail"><span>Estado garantía</span><strong>{{ textoEstadoGarantia(seleccionado.estadoGarantia) }}</strong></div>
+
+    @for (det of seleccionado.detalles; track det.id) {
+      <div class="detail"><span>Equipo alquilado</span><strong>{{ det.codigoEquipo }} — {{ det.nombreEquipo }}</strong></div>
+      <div class="detail"><span>Tarifa pactada</span><strong>$ {{ det.precioUnitario }}</strong></div>
+      <div class="detail"><span>Horómetro salida / retorno</span><strong>{{ det.horometroSalida }} h / {{ det.horometroRetorno || 'En curso' }}</strong></div>
+      <div class="detail"><span>Lugar de obra</span><strong>{{ det.lugar || '—' }}</strong></div>
+      <div class="detail full"><span>Observaciones operativas</span><strong>{{ det.observaciones || 'Sin observaciones' }}</strong></div>
+      <div class="detail full">
+        <span>Productos y accesorios asociados ({{ det.productos.length }})</span>
+        @if (det.productos.length > 0) {
+          <div class="chip-list">
+            @for (prod of det.productos; track prod.producto.id) {
+              <span class="chip">{{ prod.producto.codigo }} · {{ prod.producto.nombre }} (${{ prod.precio }})</span>
+            }
+          </div>
+        } @else {
+          <strong>Sin accesorios adicionales</strong>
+        }
+      </div>
+    }
+
+    @if (seleccionado.estado === 1) {
+      <button
+        modal-actions
+        type="button"
+        class="btn btn-primary"
+        [disabled]="procesando"
+        (click)="finalizarAlquiler(seleccionado)"
+      >
+        {{ procesando ? 'Actualizando...' : 'Finalizar y liberar equipo' }}
+      </button>
+    }
   </app-modal>
 }

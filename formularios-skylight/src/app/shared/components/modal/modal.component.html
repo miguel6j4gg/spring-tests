@@ -20,6 +20,7 @@
     </div>
 
     <div class="modal-footer">
+      <ng-content select="[modal-actions]"></ng-content>
       <button type="button" class="btn btn-secondary" (click)="cerrar()">Cerrar</button>
     </div>
   </div>

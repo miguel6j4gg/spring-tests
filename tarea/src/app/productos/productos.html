@@ -1,0 +1,30 @@
+<div class="vista-container">
+  <h2>Listado de Vehículos</h2>
+
+  <table class="tabla-productos">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Modelo</th>
+        <th>Tipo</th>
+        <th>Año</th>
+        <th>Precio</th>
+        <th>Stock</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (auto of productos; track auto.id) {
+      <tr>
+        <td>{{ auto.id }}</td>
+        <td>{{ auto.modelo }}</td>
+        <td>{{ auto.tipo }}</td>
+        <td>{{ auto.anio }}</td>
+        <td>${{ auto.precio }}</td>
+        <td>{{ auto.stock }}</td>
+        <td>{{ auto.estado }}</td>
+      </tr>
+      }
+    </tbody>
+  </table>
+</div>

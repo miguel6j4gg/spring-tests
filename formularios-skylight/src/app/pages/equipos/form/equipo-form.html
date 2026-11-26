@@ -1,0 +1,150 @@
+<div class="page-container">
+
+  <section class="form-card">
+
+    <div class="form-header">
+      <span class="eyebrow">FLOTA SKYLIGHT</span>
+      <h1>Registrar nuevo equipo</h1>
+      <p>
+        Incorpora un grupo electrógeno o maquinaria al catálogo operativo
+        en la base de datos PostgreSQL.
+      </p>
+    </div>
+
+    <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+
+      <h3 class="section-title">01. Identificación del equipo</h3>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Código único *</label>
+          <input
+            type="text"
+            formControlName="codigo"
+            placeholder="Ej. GE-005"
+            [class.invalid]="tieneError('codigo')"
+          >
+          @if (tieneError('codigo')) {
+            <span class="error">Ingrese un código alfanumérico válido (ej. GE-005).</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Nombre del equipo *</label>
+          <input
+            type="text"
+            formControlName="nombre"
+            placeholder="Ej. Grupo Electrógeno Insonorizado 05"
+            [class.invalid]="tieneError('nombre')"
+          >
+          @if (tieneError('nombre')) {
+            <span class="error">Ingrese el nombre descriptivo (mínimo 3 caracteres).</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Marca / Modelo *</label>
+          <input
+            type="text"
+            formControlName="modelo"
+            placeholder="Ej. Cummins C250D5 / Perkins 1106"
+            [class.invalid]="tieneError('modelo')"
+          >
+          @if (tieneError('modelo')) {
+            <span class="error">Ingrese el modelo del equipo.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Tipo de combustible *</label>
+          <select formControlName="combustible">
+            <option value="Diesel">Diésel</option>
+            <option value="Gasolina">Gasolina</option>
+            <option value="Gas / Dual">Gas / Dual</option>
+          </select>
+        </div>
+
+      </div>
+
+      <h3 class="section-title">02. Parámetros técnicos y ubicación</h3>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Potencia nominal (kW) *</label>
+          <input
+            type="number"
+            formControlName="potencia"
+            min="1"
+            max="5000"
+            step="0.5"
+            placeholder="Ej. 250"
+            [class.invalid]="tieneError('potencia')"
+          >
+          @if (tieneError('potencia')) {
+            <span class="error">Ingrese una potencia entre 1 y 5000 kW.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Horómetro inicial (horas) *</label>
+          <input
+            type="number"
+            formControlName="horometro"
+            min="0"
+            step="0.1"
+            placeholder="Ej. 0"
+            [class.invalid]="tieneError('horometro')"
+          >
+          @if (tieneError('horometro')) {
+            <span class="error">Ingrese un horómetro válido mayor o igual a 0.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Sede / Ubicación *</label>
+          <input
+            type="text"
+            formControlName="ubicacion"
+            placeholder="Ej. Lima, Arequipa, Cusco"
+            [class.invalid]="tieneError('ubicacion')"
+          >
+          @if (tieneError('ubicacion')) {
+            <span class="error">Indique la ciudad o sede donde se ubica el equipo.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Estado inicial *</label>
+          <select formControlName="estado">
+            <option [ngValue]="1">Disponible</option>
+            <option [ngValue]="2">Alquilado</option>
+            <option [ngValue]="3">En mantenimiento</option>
+          </select>
+        </div>
+
+      </div>
+
+      @if (errorServidor) {
+        <div class="error-message">{{ errorServidor }}</div>
+      }
+
+      @if (enviado) {
+        <div class="success-message">
+          ✓ Equipo guardado exitosamente en PostgreSQL. Redirigiendo al listado...
+        </div>
+      }
+
+      <div class="form-actions">
+        <a routerLink=".." class="btn btn-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary" [disabled]="guardando">
+          {{ guardando ? 'Guardando...' : 'Registrar equipo →' }}
+        </button>
+      </div>
+
+    </form>
+
+  </section>
+
+</div>

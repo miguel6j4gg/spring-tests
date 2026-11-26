@@ -4,119 +4,46 @@
 
     <div class="form-header">
       <span class="eyebrow">SERVICIO DE ALQUILER</span>
-      <h1>Solicitud de alquiler</h1>
+      <h1>Registrar contrato de alquiler</h1>
       <p>
-        Indica las características del equipo y el periodo
-        durante el cual necesitas el servicio.
+        Selecciona el cliente, un equipo disponible de la flota e insumos adicionales
+        para registrar el alquiler (Cabecera - Detalle) en PostgreSQL.
       </p>
     </div>
 
+    @if (cargandoCatalogos) {
+      <div class="notice">Cargando clientes, equipos disponibles y accesorios desde la base de datos...</div>
+    }
+
+    @if (!cargandoCatalogos && equiposDisponibles.length === 0) {
+      <div class="notice">
+        <strong>Sin equipos libres:</strong>
+        Actualmente todas las unidades figuran alquiladas o en mantenimiento.
+        Puedes finalizar un alquiler vigente o <a routerLink="/equipos/registrar">registrar un nuevo equipo</a>.
+      </div>
+    }
+
     <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
 
-      <h3 class="section-title">01. Datos del cliente</h3>
+      <h3 class="section-title">01. Cliente y vigencia del alquiler (Cabecera)</h3>
 
       <div class="form-grid">
 
-        <div class="field">
-          <label>Nombre o razón social *</label>
-          <input
-            type="text"
-            formControlName="nombreEmpresa"
-            placeholder="Nombre de la empresa"
-            [class.invalid]="tieneError('nombreEmpresa')"
+        <div class="field full">
+          <label>Cliente / Empresa registrada *</label>
+          <select
+            formControlName="entidadId"
+            [class.invalid]="tieneError('entidadId')"
           >
-          @if (tieneError('nombreEmpresa')) {
-            <span class="error">Ingrese al menos 3 caracteres.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>RUC *</label>
-          <input
-            type="text"
-            formControlName="ruc"
-            maxlength="11"
-            inputmode="numeric"
-            placeholder="11 dígitos"
-            [class.invalid]="tieneError('ruc')"
-          >
-          @if (tieneError('ruc')) {
-            <span class="error">El RUC debe tener exactamente 11 dígitos.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Persona de contacto *</label>
-          <input
-            type="text"
-            formControlName="contacto"
-            placeholder="Nombre del responsable"
-            [class.invalid]="tieneError('contacto')"
-          >
-          @if (tieneError('contacto')) {
-            <span class="error">Ingrese el nombre del contacto.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Correo electrónico *</label>
-          <input
-            type="email"
-            formControlName="correo"
-            placeholder="correo@empresa.com"
-            [class.invalid]="tieneError('correo')"
-          >
-          @if (tieneError('correo')) {
-            <span class="error">Ingrese un correo válido.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Teléfono celular *</label>
-          <input
-            type="tel"
-            formControlName="telefono"
-            maxlength="9"
-            inputmode="numeric"
-            placeholder="9XXXXXXXX"
-            [class.invalid]="tieneError('telefono')"
-          >
-          @if (tieneError('telefono')) {
-            <span class="error">Ingrese un celular válido de 9 dígitos.</span>
-          }
-        </div>
-
-      </div>
-
-      <h3 class="section-title">02. Características del alquiler</h3>
-
-      <div class="form-grid">
-
-        <div class="field">
-          <label>Potencia requerida (kW) *</label>
-          <input
-            type="number"
-            formControlName="potencia"
-            min="1"
-            max="2000"
-            step="0.1"
-            placeholder="Ej. 150"
-            [class.invalid]="tieneError('potencia')"
-          >
-          @if (tieneError('potencia')) {
-            <span class="error">Ingrese una potencia entre 1 y 2000 kW.</span>
-          }
-        </div>
-
-        <div class="field">
-          <label>Tipo de generador *</label>
-          <select formControlName="tipoGenerador">
-            <option value="">Seleccione</option>
-            <option value="monofasico">Monofásico</option>
-            <option value="trifasico">Trifásico</option>
+            <option [ngValue]="null">Seleccione un cliente o empresa</option>
+            @for (ent of entidades; track ent.entidadId) {
+              <option [ngValue]="ent.entidadId">
+                [{{ ent.tipo }}] {{ ent.etiqueta }} — {{ ent.correo }}
+              </option>
+            }
           </select>
-          @if (tieneError('tipoGenerador')) {
-            <span class="error">Seleccione el tipo de generador.</span>
+          @if (tieneError('entidadId')) {
+            <span class="error">Seleccione el cliente titular del contrato.</span>
           }
         </div>
 
@@ -129,7 +56,7 @@
             [class.invalid]="tieneError('fechaInicio')"
           >
           @if (tieneError('fechaInicio')) {
-            <span class="error">Seleccione una fecha de inicio.</span>
+            <span class="error">Seleccione la fecha de inicio.</span>
           }
         </div>
 
@@ -142,69 +69,166 @@
             [class.invalid]="tieneError('fechaFin') || periodoInvalido"
           >
           @if (tieneError('fechaFin')) {
-            <span class="error">Seleccione una fecha de finalización.</span>
+            <span class="error">Seleccione la fecha de finalización.</span>
           }
           @if (periodoInvalido) {
-            <span class="error">La fecha final debe ser posterior a la inicial.</span>
+            <span class="error">La fecha final debe ser posterior a la fecha inicial.</span>
+          }
+        </div>
+
+      </div>
+
+      <h3 class="section-title">02. Garantía contractual</h3>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Monto de garantía ($) *</label>
+          <input
+            type="number"
+            formControlName="montoGarantia"
+            min="0"
+            step="50"
+            [class.invalid]="tieneError('montoGarantia')"
+          >
+          @if (tieneError('montoGarantia')) {
+            <span class="error">Ingrese un monto de garantía válido.</span>
           }
         </div>
 
         <div class="field">
-          <label>Modalidad de alquiler *</label>
-          <select formControlName="modalidad">
-            <option value="">Seleccione</option>
-            <option value="maquina_seca">Máquina seca</option>
-            <option value="con_operador">Con operador</option>
+          <label>Modalidad de garantía *</label>
+          <select formControlName="tipoGarantia">
+            <option value="efectivo">Depósito / Efectivo</option>
+            <option value="cheque">Cheque de gerencia</option>
+            <option value="carta_fianza">Carta fianza</option>
           </select>
-          @if (tieneError('modalidad')) {
-            <span class="error">Seleccione una modalidad.</span>
-          }
         </div>
 
-        <div class="field">
-          <label>Lugar de instalación *</label>
+        <div class="field full">
+          <label>Observaciones de garantía</label>
           <input
             type="text"
-            formControlName="ubicacion"
-            placeholder="Dirección o ubicación del servicio"
-            [class.invalid]="tieneError('ubicacion')"
+            formControlName="observacionesGarantia"
+            placeholder="Condiciones de custodia y devolución"
           >
-          @if (tieneError('ubicacion')) {
-            <span class="error">Ingrese una ubicación válida.</span>
+        </div>
+
+      </div>
+
+      <h3 class="section-title">03. Equipo asignado y accesorios (Detalle)</h3>
+
+      <div class="form-grid">
+
+        <div class="field full">
+          <label>Grupo electrógeno disponible *</label>
+          <select
+            formControlName="equipoId"
+            (change)="alCambiarEquipo()"
+            [class.invalid]="tieneError('equipoId')"
+          >
+            <option [ngValue]="null">Seleccione un equipo disponible</option>
+            @for (eq of equiposDisponibles; track eq.id) {
+              <option [ngValue]="eq.id">
+                {{ eq.codigo }} — {{ eq.nombre }} ({{ eq.modelo }} · {{ eq.potencia }} kW · Sede {{ eq.ubicacion }})
+              </option>
+            }
+          </select>
+          @if (tieneError('equipoId')) {
+            <span class="error">Seleccione un equipo disponible para el alquiler.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Tarifa del servicio ($) *</label>
+          <input
+            type="number"
+            formControlName="precioUnitario"
+            min="1"
+            step="10"
+            [class.invalid]="tieneError('precioUnitario')"
+          >
+          @if (tieneError('precioUnitario')) {
+            <span class="error">Ingrese un precio unitario mayor a 0.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Horómetro de salida (h) *</label>
+          <input
+            type="number"
+            formControlName="horometroSalida"
+            min="0"
+            step="0.1"
+            [class.invalid]="tieneError('horometroSalida')"
+          >
+          <span class="hint">Se autocompleta con el horómetro actual del equipo seleccionado.</span>
+        </div>
+
+        <div class="field full">
+          <label>Lugar de instalación / Obra *</label>
+          <input
+            type="text"
+            formControlName="lugar"
+            placeholder="Ej. Mina Las Bambas - Sector Norte / Planta Callao"
+            [class.invalid]="tieneError('lugar')"
+          >
+          @if (tieneError('lugar')) {
+            <span class="error">Indique el lugar de instalación (mínimo 4 caracteres).</span>
           }
         </div>
 
         <div class="field full">
-          <label>Descripción del servicio *</label>
+          <label>Productos y accesorios complementarios (opcional)</label>
+          <div class="checkbox-grid">
+            @for (prod of productosDisponibles; track prod.id) {
+              <label class="checkbox-card" [class.selected]="estaSeleccionado(prod.id)">
+                <input
+                  type="checkbox"
+                  [checked]="estaSeleccionado(prod.id)"
+                  (change)="alternarProducto(prod.id, $any($event.target).checked)"
+                >
+                <span class="checkbox-info">
+                  <strong>{{ prod.codigo }} · {{ prod.nombre }}</strong>
+                  <small>{{ prod.categoria }} — ${{ prod.precio }} (Stock: {{ prod.stock }})</small>
+                </span>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="field full">
+          <label>Observaciones de entrega *</label>
           <textarea
-            formControlName="descripcion"
-            placeholder="Indique el uso del equipo y otros requerimientos..."
-            [class.invalid]="tieneError('descripcion')"
+            formControlName="observaciones"
+            placeholder="Detalle el estado de salida del generador y condiciones operativas..."
+            [class.invalid]="tieneError('observaciones')"
           ></textarea>
-          @if (tieneError('descripcion')) {
-            <span class="error">La descripción debe tener entre 10 y 500 caracteres.</span>
+          @if (tieneError('observaciones')) {
+            <span class="error">Ingrese entre 10 y 250 caracteres de observación.</span>
           }
         </div>
 
       </div>
 
-      <div class="notice">
-        <strong>Nota:</strong>
-        La disponibilidad del equipo y las condiciones económicas
-        serán evaluadas por Skylight Generadores.
-      </div>
+      @if (errorServidor) {
+        <div class="error-message">{{ errorServidor }}</div>
+      }
 
       @if (enviado) {
         <div class="success-message">
-          ✓ Solicitud de alquiler registrada correctamente.
-          Los datos fueron enviados a la consola.
+          ✓ Contrato de alquiler y detalle guardados en PostgreSQL. El equipo pasó a estado Alquilado.
         </div>
       }
 
       <div class="form-actions">
         <a routerLink=".." class="btn btn-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary">
-          Enviar solicitud →
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="guardando || equiposDisponibles.length === 0"
+        >
+          {{ guardando ? 'Procesando bloqueo y registro...' : 'Confirmar alquiler →' }}
         </button>
       </div>
 

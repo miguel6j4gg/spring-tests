@@ -1,0 +1,91 @@
+<div class="page-container">
+  <section class="table-card">
+    <div class="table-header">
+      <div>
+        <span class="eyebrow">FLOTA SKYLIGHT</span>
+        <h1>Equipos registrados</h1>
+        <p>Catálogo de grupos electrógenos sincronizado con PostgreSQL.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" (click)="cargarEquipos()">Actualizar</button>
+        <a routerLink="registrar" class="btn btn-primary">+ Registrar equipo</a>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label for="filtroUbicacion">Sede / Ubicación:</label>
+        <select id="filtroUbicacion" [(ngModel)]="ubicacionFiltro" (change)="filtrarPorUbicacion()">
+          <option value="">Todas las ubicaciones</option>
+          @for (ubi of ubicacionesDisponibles; track ubi) {
+            <option [value]="ubi">{{ ubi }}</option>
+          }
+        </select>
+      </div>
+      <span class="filter-count">{{ registros.length }} equipo(s) en listado</span>
+    </div>
+
+    @if (errorServidor) {
+      <div class="error-message">{{ errorServidor }}</div>
+    }
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Equipo</th>
+            <th>Modelo</th>
+            <th>Potencia (kW)</th>
+            <th>Horómetro (h)</th>
+            <th>Ubicación</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando) {
+            <tr>
+              <td colspan="8" class="empty">Cargando flota de equipos desde la base de datos...</td>
+            </tr>
+          } @else {
+            @for (item of registros; track item.id) {
+              <tr>
+                <td><strong>{{ item.codigo }}</strong></td>
+                <td>{{ item.nombre }}</td>
+                <td>{{ item.modelo }}</td>
+                <td>{{ item.potencia }} kW</td>
+                <td>{{ item.horometro }} h</td>
+                <td>{{ item.ubicacion }}</td>
+                <td><span [class]="claseEstado(item.estado)">{{ textoEstado(item.estado) }}</span></td>
+                <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty">No hay equipos registrados para el criterio seleccionado.</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (seleccionado) {
+  <app-modal
+    [eyebrow]="'EQUIPO ' + seleccionado.codigo"
+    [title]="seleccionado.nombre"
+    [subtitle]="'Modelo ' + seleccionado.modelo + ' — Sede ' + seleccionado.ubicacion"
+    (closed)="cerrar()"
+  >
+    <div class="detail"><span>ID interno</span><strong>#{{ seleccionado.id }}</strong></div>
+    <div class="detail"><span>Código patrimonial</span><strong>{{ seleccionado.codigo }}</strong></div>
+    <div class="detail"><span>Modelo de motor</span><strong>{{ seleccionado.modelo }}</strong></div>
+    <div class="detail"><span>Potencia nominal</span><strong>{{ seleccionado.potencia }} kW</strong></div>
+    <div class="detail"><span>Horómetro acumulado</span><strong>{{ seleccionado.horometro }} horas</strong></div>
+    <div class="detail"><span>Combustible</span><strong>{{ seleccionado.combustible }}</strong></div>
+    <div class="detail"><span>Ubicación actual</span><strong>{{ seleccionado.ubicacion }}</strong></div>
+    <div class="detail"><span>Estado operativo</span><strong>{{ textoEstado(seleccionado.estado) }}</strong></div>
+  </app-modal>
+}

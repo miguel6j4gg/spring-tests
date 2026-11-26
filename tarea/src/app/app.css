@@ -1,0 +1,24 @@
+.navbar {
+  background-color: #0b1c3d;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  padding: 10px 0;
+}
+
+.navbar-contenido {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+}
+
+.logo-ford {
+  height: 36px;
+  width: auto;
+}
+
+.contenedor-principal {
+  max-width: 1000px;
+  margin: 30px auto;
+  padding: 0 20px;
+}

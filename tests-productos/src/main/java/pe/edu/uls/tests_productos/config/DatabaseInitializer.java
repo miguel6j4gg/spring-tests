@@ -14,6 +14,7 @@ import pe.edu.uls.tests_productos.domain.entity.AlquilerDetalle;
 import pe.edu.uls.tests_productos.domain.entity.AlquilerDetalleProducto;
 import pe.edu.uls.tests_productos.domain.entity.Cliente;
 import pe.edu.uls.tests_productos.domain.entity.Empleado;
+import pe.edu.uls.tests_productos.domain.entity.Empresa;
 import pe.edu.uls.tests_productos.domain.entity.Entidad;
 import pe.edu.uls.tests_productos.domain.entity.Equipo;
 import pe.edu.uls.tests_productos.domain.entity.Mantenimiento;
@@ -24,6 +25,7 @@ import pe.edu.uls.tests_productos.domain.repository.AlmacenRepository;
 import pe.edu.uls.tests_productos.domain.repository.AlquilerRepository;
 import pe.edu.uls.tests_productos.domain.repository.ClienteRepository;
 import pe.edu.uls.tests_productos.domain.repository.EmpleadoRepository;
+import pe.edu.uls.tests_productos.domain.repository.EmpresaRepository;
 import pe.edu.uls.tests_productos.domain.repository.EquipoRepository;
 import pe.edu.uls.tests_productos.domain.repository.MantenimientoRepository;
 import pe.edu.uls.tests_productos.domain.repository.ProductoRepository;
@@ -33,6 +35,7 @@ import pe.edu.uls.tests_productos.domain.repository.ProveedorRepository;
 public class DatabaseInitializer implements CommandLineRunner {
 
     private final ClienteRepository clienteRepository;
+    private final EmpresaRepository empresaRepository;
     private final EquipoRepository equipoRepository;
     private final ProductoRepository productoRepository;
     private final AlquilerRepository alquilerRepository;
@@ -44,6 +47,7 @@ public class DatabaseInitializer implements CommandLineRunner {
 
     public DatabaseInitializer(
             ClienteRepository clienteRepository,
+            EmpresaRepository empresaRepository,
             EquipoRepository equipoRepository,
             ProductoRepository productoRepository,
             AlquilerRepository alquilerRepository,
@@ -53,6 +57,7 @@ public class DatabaseInitializer implements CommandLineRunner {
             EmpleadoRepository empleadoRepository,
             org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
         this.clienteRepository = clienteRepository;
+        this.empresaRepository = empresaRepository;
         this.equipoRepository = equipoRepository;
         this.productoRepository = productoRepository;
         this.alquilerRepository = alquilerRepository;
@@ -221,6 +226,29 @@ public class DatabaseInitializer implements CommandLineRunner {
                     return clienteRepository.save(c);
                 });
 
+        // 4b. Empresas corporativas
+        empresaRepository.findAll().stream()
+                .filter(emp -> "20123456789".equals(emp.getRuc()))
+                .findFirst().orElseGet(() -> {
+                    Empresa emp = new Empresa();
+                    emp.setRuc("20123456789");
+                    emp.setRazonSocial("Obras Civiles Lima S.A.C.");
+                    emp.setContacto("Luis Quispe");
+                    emp.setEntidad(entidadCliente("987112233", "Av. Universitaria 123, Lima", "operaciones@obrasciviles.pe", 1));
+                    return empresaRepository.save(emp);
+                });
+
+        empresaRepository.findAll().stream()
+                .filter(emp -> "20345678912".equals(emp.getRuc()))
+                .findFirst().orElseGet(() -> {
+                    Empresa emp = new Empresa();
+                    emp.setRuc("20345678912");
+                    emp.setRazonSocial("Agroindustrial Santa Rosa S.A.");
+                    emp.setContacto("Pedro Huamán");
+                    emp.setEntidad(entidadCliente("978654321", "Panamericana Sur Km 45, Ica", "planta@santarosa.pe", 1));
+                    return empresaRepository.save(emp);
+                });
+
         // 5. Equipos
         Equipo e1 = equipoRepository.findAll().stream()
                 .filter(e -> "GE-001".equals(e.getCodigo()))
@@ -250,6 +278,22 @@ public class DatabaseInitializer implements CommandLineRunner {
                     e.setUbicacion("Lima");
                     e.setCombustible("Diesel");
                     e.setEstado(2);
+                    e.setAlmacen(alm1);
+                    return equipoRepository.save(e);
+                });
+
+        equipoRepository.findAll().stream()
+                .filter(e -> "GE-003".equals(e.getCodigo()))
+                .findFirst().orElseGet(() -> {
+                    Equipo e = new Equipo();
+                    e.setCodigo("GE-003");
+                    e.setNombre("Grupo Electrógeno 03");
+                    e.setModelo("Cummins C200D5");
+                    e.setPotencia(200.0);
+                    e.setHorometro(420.0);
+                    e.setUbicacion("Lima");
+                    e.setCombustible("Diesel");
+                    e.setEstado(1);
                     e.setAlmacen(alm1);
                     return equipoRepository.save(e);
                 });

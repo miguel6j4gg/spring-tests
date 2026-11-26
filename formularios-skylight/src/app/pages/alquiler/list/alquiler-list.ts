@@ -1,23 +1,13 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import {
+  AlquilerResponse,
+  EntidadOpcion
+} from '../../../models/skylight.models';
+import { AlquilerService } from '../../../services/alquiler.service';
+import { CatalogoService } from '../../../services/catalogo.service';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
-
-interface AlquilerRow {
-  id: string;
-  empresa: string;
-  ruc: string;
-  contacto: string;
-  correo: string;
-  telefono: string;
-  potencia: number;
-  tipoGenerador: string;
-  fechaInicio: string;
-  fechaFin: string;
-  modalidad: string;
-  ubicacion: string;
-  descripcion: string;
-  estado: string;
-}
 
 @Component({
   selector: 'app-alquiler-list',
@@ -26,65 +16,156 @@ interface AlquilerRow {
   templateUrl: './alquiler-list.html',
   styleUrl: './alquiler-list.css'
 })
-export class AlquilerList {
-  registros: AlquilerRow[] = [
-    {
-      id: 'ALQ-001',
-      empresa: 'Obras Civiles Lima S.A.C.',
-      ruc: '20123456789',
-      contacto: 'Luis Quispe',
-      correo: 'operaciones@obrasciviles.pe',
-      telefono: '987112233',
-      potencia: 150,
-      tipoGenerador: 'Trifásico',
-      fechaInicio: '2026-12-01',
-      fechaFin: '2026-12-31',
-      modalidad: 'Con operador',
-      ubicacion: 'Av. Universitaria 123, Lima',
-      descripcion: 'Alquiler de grupo de 150 kW para obra en Lima Norte.',
-      estado: 'Vigente'
-    },
-    {
-      id: 'ALQ-002',
-      empresa: 'Eventos del Norte E.I.R.L.',
-      ruc: '20987654321',
-      contacto: 'Ana Flores',
-      correo: 'eventos@norte.pe',
-      telefono: '945678123',
-      potencia: 60,
-      tipoGenerador: 'Monofásico',
-      fechaInicio: '2026-11-20',
-      fechaFin: '2026-11-25',
-      modalidad: 'Máquina seca',
-      ubicacion: 'Plaza de Armas, Trujillo',
-      descripcion: 'Cobertura eléctrica para festival de 5 días.',
-      estado: 'Finalizado'
-    },
-    {
-      id: 'ALQ-003',
-      empresa: 'Agroindustrial Santa Rosa',
-      ruc: '20345678912',
-      contacto: 'Pedro Huamán',
-      correo: 'planta@santarosa.pe',
-      telefono: '978654321',
-      potencia: 350,
-      tipoGenerador: 'Trifásico',
-      fechaInicio: '2027-01-05',
-      fechaFin: '2027-03-05',
-      modalidad: 'Con operador',
-      ubicacion: 'Panamericana Sur Km 45, Ica',
-      descripcion: 'Respaldo de planta de procesamiento por campaña de verano.',
-      estado: 'Pendiente'
+export class AlquilerList implements OnInit {
+  private alquilerService = inject(AlquilerService);
+  private catalogoService = inject(CatalogoService);
+  private cdr = inject(ChangeDetectorRef);
+
+  registros: AlquilerResponse[] = [];
+  mapaEntidades = new Map<number, EntidadOpcion>();
+
+  cargando = true;
+  procesando = false;
+  errorServidor = '';
+  mensajeExito = '';
+  seleccionado: AlquilerResponse | null = null;
+
+  ngOnInit(): void {
+    this.cargarDatos();
+  }
+
+  cargarDatos(): void {
+    this.cargando = true;
+    this.errorServidor = '';
+
+    forkJoin({
+      alquileres: this.alquilerService.listar(),
+      entidades: this.catalogoService.listarEntidadesDisponibles()
+    }).subscribe({
+      next: ({ alquileres, entidades }) => {
+        this.mapaEntidades.clear();
+        for (const ent of entidades) {
+          this.mapaEntidades.set(ent.entidadId, ent);
+        }
+        this.registros = [...alquileres].sort((a, b) => b.id - a.id);
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.errorServidor =
+          'No se pudo cargar el listado desde http://localhost:8080/alquileres. Verifique que el backend esté activo.';
+        this.cargando = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  nombreCliente(item: AlquilerResponse): string {
+    const ent = this.mapaEntidades.get(item.entidadId);
+    return ent ? ent.nombre : item.entidadCorreo ?? `Entidad #${item.entidadId}`;
+  }
+
+  documentoCliente(item: AlquilerResponse): string {
+    const ent = this.mapaEntidades.get(item.entidadId);
+    return ent ? ent.documento : '—';
+  }
+
+  telefonoCliente(item: AlquilerResponse): string {
+    const ent = this.mapaEntidades.get(item.entidadId);
+    return ent ? ent.telefono : '—';
+  }
+
+  resumenEquipos(item: AlquilerResponse): string {
+    if (!item.detalles || item.detalles.length === 0) {
+      return 'Sin equipos';
     }
-  ];
+    return item.detalles
+      .map((d) => `${d.codigoEquipo} (${d.nombreEquipo})`)
+      .join(', ');
+  }
 
-  seleccionado: AlquilerRow | null = null;
+  lugarPrincipal(item: AlquilerResponse): string {
+    return item.detalles?.[0]?.lugar || '—';
+  }
 
-  ver(item: AlquilerRow): void {
+  textoEstado(estado: number | null): string {
+    switch (estado) {
+      case 1:
+        return 'Vigente';
+      case 2:
+        return 'Finalizado';
+      default:
+        return 'Pendiente';
+    }
+  }
+
+  claseEstado(estado: number | null): string {
+    switch (estado) {
+      case 1:
+        return 'badge badge-success';
+      case 2:
+        return 'badge badge-neutral';
+      default:
+        return 'badge';
+    }
+  }
+
+  textoEstadoGarantia(estado: number | null): string {
+    switch (estado) {
+      case 0:
+        return 'En custodia';
+      case 1:
+        return 'Devuelta';
+      case 2:
+        return 'Ejecutada';
+      default:
+        return 'No aplica';
+    }
+  }
+
+  ver(item: AlquilerResponse): void {
+    this.mensajeExito = '';
     this.seleccionado = item;
   }
 
   cerrar(): void {
     this.seleccionado = null;
+  }
+
+  finalizarAlquiler(item: AlquilerResponse): void {
+    this.procesando = true;
+    this.errorServidor = '';
+
+    const hoy = new Date().toLocaleDateString('en-CA');
+    const fechaBase = hoy >= item.fechaInicio ? hoy : item.fechaInicio;
+    const detalle0 = item.detalles?.[0];
+    const horometroFinal = detalle0
+      ? Math.max(detalle0.horometroRetorno || 0, (detalle0.horometroSalida || 0) + 10)
+      : null;
+
+    this.alquilerService
+      .actualizar(item.id, {
+        estado: 2,
+        estadoGarantia: 1,
+        fechaDevolucionGarantia: fechaBase,
+        fechaRetorno: `${fechaBase}T18:00:00`,
+        horometroRetorno: horometroFinal
+      })
+      .subscribe({
+        next: (actualizado) => {
+          this.procesando = false;
+          this.seleccionado = actualizado;
+          this.registros = this.registros.map((r) =>
+            r.id === actualizado.id ? actualizado : r
+          );
+          this.mensajeExito = `Contrato ALQ-${actualizado.id} finalizado y equipo liberado a Disponible en BD.`;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.procesando = false;
+          this.errorServidor = 'No se pudo finalizar el contrato de alquiler.';
+          this.cdr.markForCheck();
+        }
+      });
   }
 }

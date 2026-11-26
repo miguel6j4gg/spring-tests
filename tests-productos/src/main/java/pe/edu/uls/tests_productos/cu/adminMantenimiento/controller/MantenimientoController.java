@@ -44,6 +44,7 @@ public class MantenimientoController {
     }
 
     @GetMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseMantenimiento obtenerMantenimiento(
             @PathVariable int id) {
 
@@ -63,6 +64,7 @@ public class MantenimientoController {
     }
 
     @GetMapping
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<ResponseMantenimiento> listarMantenimientos() {
 
         return mantenimientoService.listarMantenimientos()

@@ -93,6 +93,7 @@ public class EmpresaService {
         Entidad entidad = empresa.getEntidad();
         return new ResponseEmpresa(
                 empresa.getId(),
+                entidad != null ? entidad.getId() : 0,
                 empresa.getRuc(),
                 empresa.getRazonSocial(),
                 empresa.getContacto(),

@@ -6,57 +6,56 @@
     <h1>Soluciones energéticas para tu empresa</h1>
 
     <p>
-      Conoce nuestros servicios de venta, alquiler y mantenimiento
-      de grupos electrógenos. Completa una solicitud y nuestro equipo
-      podrá evaluar tus requerimientos.
+      Gestiona en tiempo real el catálogo de grupos electrógenos,
+      los contratos de alquiler y las órdenes de mantenimiento técnico
+      conectados directamente al servidor y base de datos PostgreSQL.
     </p>
   </section>
 
   <div class="section-heading">
-    <span class="eyebrow">NUESTROS SERVICIOS</span>
-    <h2>¿Qué necesitas?</h2>
-    <p>Selecciona el servicio para completar tu solicitud.</p>
+    <span class="eyebrow">MÓDULOS INTEGRADOS</span>
+    <h2>¿Qué deseas gestionar?</h2>
+    <p>Selecciona un módulo para consultar registros en vivo o crear una nueva operación.</p>
   </div>
 
   <section class="services-grid">
 
-    <a routerLink="/cotizacion" class="service-card">
+    <a routerLink="/equipos" class="service-card">
       <span class="service-icon">⚡</span>
-      <h2>Cotización de venta</h2>
+      <h2>Catálogo de equipos</h2>
       <p>
-        Solicita una cotización para adquirir un grupo electrógeno
-        según la potencia y características que necesita tu empresa.
+        Consulta la flota de grupos electrógenos, su potencia, horómetro,
+        sede operativa y disponibilidad actual, o registra nuevas unidades.
       </p>
-      <span class="service-link">Solicitar cotización →</span>
+      <span class="service-link">Ver equipos →</span>
     </a>
 
     <a routerLink="/alquiler" class="service-card">
       <span class="service-icon">🚚</span>
       <h2>Alquiler de equipos</h2>
       <p>
-        Solicita el alquiler de un grupo electrógeno indicando
-        la duración del servicio y el lugar de instalación.
+        Administra contratos de alquiler cabecera-detalle con asignación de
+        cliente, equipo disponible, garantía, accesorios y liberación de flota.
       </p>
-      <span class="service-link">Solicitar alquiler →</span>
+      <span class="service-link">Gestionar alquileres →</span>
     </a>
 
     <a routerLink="/mantenimiento" class="service-card">
       <span class="service-icon">🔧</span>
       <h2>Mantenimiento técnico</h2>
       <p>
-        Registra una solicitud de mantenimiento preventivo
-        o correctivo para tu grupo electrógeno.
+        Registra y supervisa servicios preventivos y correctivos asignando
+        especialistas técnicos, cronograma de fechas e insumos empleados.
       </p>
-      <span class="service-link">Solicitar mantenimiento →</span>
+      <span class="service-link">Gestionar mantenimientos →</span>
     </a>
 
   </section>
 
   <div class="notice">
-    <strong>Importante:</strong>
-    Los datos enviados mediante estos formularios corresponden
-    a solicitudes de prueba académica y se muestran en la consola
-    del navegador.
+    <strong>Integración Full-Stack activa:</strong>
+    Todas las vistas consultan y persisten información real mediante la API REST
+    en Spring Boot conectada a PostgreSQL (Neon DB).
   </div>
 
 </div>

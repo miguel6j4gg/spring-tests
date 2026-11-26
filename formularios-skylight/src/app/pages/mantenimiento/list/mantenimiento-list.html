@@ -4,39 +4,62 @@
       <div>
         <span class="eyebrow">SERVICIO TÉCNICO</span>
         <h1>Mantenimientos registrados</h1>
-        <p>Listado de solicitudes de mantenimiento técnico.</p>
+        <p>Órdenes técnicas preventivas y correctivas almacenadas en PostgreSQL.</p>
       </div>
-      <a routerLink="registrar" class="btn btn-primary">+ Registrar</a>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" (click)="cargarDatos()">Actualizar</button>
+        <a routerLink="registrar" class="btn btn-primary">+ Registrar mantenimiento</a>
+      </div>
     </div>
+
+    @if (mensajeExito) {
+      <div class="success-message" style="margin-top: 0; margin-bottom: 18px;">
+        ✓ {{ mensajeExito }}
+      </div>
+    }
+
+    @if (errorServidor) {
+      <div class="error-message" style="margin-top: 0; margin-bottom: 18px;">
+        {{ errorServidor }}
+      </div>
+    }
 
     <div class="table-wrapper">
       <table>
         <thead>
           <tr>
             <th>Código</th>
-            <th>Cliente</th>
             <th>Equipo</th>
+            <th>Técnico responsable</th>
             <th>Tipo</th>
-            <th>Fecha solicitada</th>
+            <th>Fecha programada</th>
+            <th>Fecha realizado</th>
             <th>Estado</th>
             <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
-          @for (item of registros; track item.id) {
+          @if (cargando) {
             <tr>
-              <td>{{ item.id }}</td>
-              <td>{{ item.cliente }}</td>
-              <td>{{ item.equipo }}</td>
-              <td>{{ item.tipo }}</td>
-              <td>{{ item.fechaSolicitada }}</td>
-              <td><span class="badge">{{ item.estado }}</span></td>
-              <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+              <td colspan="8" class="empty">Consultando mantenimientos en la base de datos...</td>
             </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="empty">No hay mantenimientos registrados.</td>
-            </tr>
+          } @else {
+            @for (item of registros; track item.id) {
+              <tr>
+                <td><strong>MNT-{{ item.id }}</strong></td>
+                <td>{{ nombreEquipo(item) }}</td>
+                <td>{{ nombreTecnico(item) }}</td>
+                <td>{{ item.tipo }}</td>
+                <td>{{ item.fechaProgramada || '—' }}</td>
+                <td>{{ item.fechaRealizado || 'Pendiente' }}</td>
+                <td><span [class]="claseEstado(item)">{{ estadoMantenimiento(item) }}</span></td>
+                <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="8" class="empty">No hay mantenimientos registrados en la base de datos.</td>
+              </tr>
+            }
           }
         </tbody>
       </table>
@@ -46,21 +69,53 @@
 
 @if (seleccionado) {
   <app-modal
-    [eyebrow]="'DETALLE ' + seleccionado.id"
-    [title]="seleccionado.cliente"
-    [subtitle]="'Mantenimiento ' + seleccionado.tipo + ' — ' + seleccionado.fechaSolicitada"
+    [eyebrow]="'ORDEN MNT-' + seleccionado.id"
+    [title]="nombreEquipo(seleccionado)"
+    [subtitle]="'Mantenimiento ' + seleccionado.tipo + ' — ' + estadoMantenimiento(seleccionado)"
     (closed)="cerrar()"
   >
-    <div class="detail"><span>Tipo cliente</span><strong>{{ seleccionado.tipoCliente }}</strong></div>
-    <div class="detail"><span>Documento</span><strong>{{ seleccionado.documento }}</strong></div>
-    <div class="detail"><span>Correo</span><strong>{{ seleccionado.correo }}</strong></div>
-    <div class="detail"><span>Teléfono</span><strong>{{ seleccionado.telefono }}</strong></div>
-    <div class="detail"><span>Equipo</span><strong>{{ seleccionado.equipo }}</strong></div>
-    <div class="detail"><span>Marca</span><strong>{{ seleccionado.marca }}</strong></div>
-    <div class="detail"><span>Modelo</span><strong>{{ seleccionado.modelo }}</strong></div>
-    <div class="detail"><span>Tipo</span><strong>{{ seleccionado.tipo }}</strong></div>
-    <div class="detail"><span>Horómetro</span><strong>{{ seleccionado.horometro }}</strong></div>
-    <div class="detail"><span>Estado</span><strong>{{ seleccionado.estado }}</strong></div>
-    <div class="detail full"><span>Descripción</span><strong>{{ seleccionado.descripcion }}</strong></div>
+    <div class="detail"><span>Modelo y sede</span><strong>{{ modeloEquipo(seleccionado) }}</strong></div>
+    <div class="detail"><span>Tipo de servicio</span><strong>{{ seleccionado.tipo }}</strong></div>
+    <div class="detail"><span>Técnico asignado</span><strong>{{ nombreTecnico(seleccionado) }}</strong></div>
+    <div class="detail"><span>Especialidad</span><strong>{{ cargoTecnico(seleccionado) }}</strong></div>
+    <div class="detail"><span>Fecha solicitud</span><strong>{{ seleccionado.fechaSolicitud || '—' }}</strong></div>
+    <div class="detail"><span>Fecha programada</span><strong>{{ seleccionado.fechaProgramada || '—' }}</strong></div>
+    <div class="detail"><span>Fecha realizado</span><strong>{{ seleccionado.fechaRealizado || 'Pendiente de ejecución' }}</strong></div>
+    <div class="detail"><span>Estado actual</span><strong>{{ estadoMantenimiento(seleccionado) }}</strong></div>
+    <div class="detail full"><span>Observaciones generales</span><strong>{{ seleccionado.observaciones || 'Sin observaciones' }}</strong></div>
+
+    @for (det of seleccionado.detalles; track det.id) {
+      <div class="detail full">
+        <span>Actividad técnica (Cantidad: {{ det.cantidad }})</span>
+        <strong>{{ det.descripcion }}</strong>
+        @if (det.observaciones) {
+          <small style="color: #687786;">Nota técnica: {{ det.observaciones }}</small>
+        }
+      </div>
+      <div class="detail full">
+        <span>Repuestos e insumos utilizados ({{ det.productos.length }})</span>
+        @if (det.productos.length > 0) {
+          <div class="chip-list">
+            @for (prod of det.productos; track prod.id) {
+              <span class="chip">{{ prod.codigo }} · {{ prod.nombre }}</span>
+            }
+          </div>
+        } @else {
+          <strong>Sin repuestos adicionales</strong>
+        }
+      </div>
+    }
+
+    @if (!seleccionado.fechaRealizado) {
+      <button
+        modal-actions
+        type="button"
+        class="btn btn-primary"
+        [disabled]="procesando"
+        (click)="marcarRealizadoHoy(seleccionado)"
+      >
+        {{ procesando ? 'Guardando...' : 'Marcar como realizado hoy' }}
+      </button>
+    }
   </app-modal>
 }

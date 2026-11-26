@@ -62,6 +62,7 @@ public class AlquilerController {
 
         // 2. Operación REST 2: Obtener alquiler por ID
         @GetMapping("/{id}")
+        @org.springframework.transaction.annotation.Transactional(readOnly = true)
         public ResponseAlquiler obtenerAlquiler(
                         @PathVariable int id) {
 
@@ -116,6 +117,7 @@ public class AlquilerController {
         }
 
         @GetMapping
+        @org.springframework.transaction.annotation.Transactional(readOnly = true)
         public List<ResponseAlquiler> listarAlquileres() {
 
                 return alquilerService.listarAlquileres()
