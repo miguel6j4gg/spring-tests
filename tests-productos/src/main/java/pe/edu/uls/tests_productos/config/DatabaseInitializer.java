@@ -86,7 +86,17 @@ public class DatabaseInitializer implements CommandLineRunner {
             jdbcTemplate.execute("ALTER TABLE mantenimiento ADD COLUMN IF NOT EXISTS fecha_programada date");
             jdbcTemplate.execute("ALTER TABLE mantenimiento ADD COLUMN IF NOT EXISTS fecha_realizado date");
             jdbcTemplate.execute("ALTER TABLE mantenimiento ADD COLUMN IF NOT EXISTS empleado_id integer");
-            jdbcTemplate.execute("ALTER TABLE mantenimiento_detalle ADD COLUMN IF NOT EXISTS observaciones varchar(255)");
+            jdbcTemplate.execute("ALTER TABLE mantenimiento ADD COLUMN IF NOT EXISTS estado_orden integer");
+            jdbcTemplate.execute("ALTER TABLE mantenimiento_detalle ADD COLUMN IF NOT EXISTS observaciones varchar(1000)");
+            jdbcTemplate.execute("ALTER TABLE mantenimiento ALTER COLUMN observaciones TYPE varchar(1000)");
+            jdbcTemplate.execute("ALTER TABLE mantenimiento_detalle ALTER COLUMN observaciones TYPE varchar(1000)");
+            jdbcTemplate.execute("ALTER TABLE mantenimiento_detalle ALTER COLUMN descripcion TYPE varchar(1000)");
+            jdbcTemplate.execute("ALTER TABLE alquiler ALTER COLUMN observaciones_garantia TYPE varchar(1000)");
+            jdbcTemplate.execute("ALTER TABLE alquiler_detalle ALTER COLUMN observaciones TYPE varchar(1000)");
+            jdbcTemplate.execute("ALTER TABLE producto ADD COLUMN IF NOT EXISTS tipo_uso varchar(30)");
+            // Desactivar artefactos temporales creados por suites de integración para no ensuciar los selectores de negocio
+            jdbcTemplate.execute("UPDATE producto SET estado = 0 WHERE codigo LIKE 'ACC-FLW-%' OR codigo LIKE 'REP-FLW-%' OR codigo LIKE 'ACAL-FLW-%' OR codigo LIKE 'PDM-FLW-%' OR codigo LIKE 'PROD-TEST-%' OR codigo LIKE 'PROD-NOSTOCK-%'");
+            jdbcTemplate.execute("UPDATE equipo SET estado = 0 WHERE codigo LIKE 'GE-FLW-%' OR codigo LIKE 'GE-TST-%' OR codigo LIKE 'GE-LOCK-%' OR codigo LIKE 'GE-NOLOCK-%' OR codigo LIKE 'EQ-%'");
         } catch (Exception ex) {
             System.err.println("Advertencia al sincronizar columnas DDL: " + ex.getMessage());
         }
@@ -314,96 +324,88 @@ public class DatabaseInitializer implements CommandLineRunner {
                     return equipoRepository.save(e);
                 });
 
-        // 6. Productos (Insumos / Añadidos para funcionamiento o mantenimientos)
-        Producto p1 = productoRepository.findAll().stream()
-                .filter(p -> "PROD-001".equals(p.getCodigo()))
-                .findFirst().orElseGet(() -> {
-                    Producto p = new Producto();
-                    p.setCodigo("PROD-001");
-                    p.setNombre("Cables de Fuerza Trifásicos");
-                    p.setDescripcion("Cables de potencia vulcanizados 4x50mm");
-                    p.setCategoria("Accesorios");
-                    p.setPrecio(150.0);
-                    p.setStock(20);
-                    p.setEstado(1);
-                    p.setProveedor(prov1);
-                    return productoRepository.save(p);
-                });
+        // 6A. ACCESORIOS DE ALQUILER (Prefijo ACAL -> tipo_uso = ACCESORIO)
+        Producto p1 = asegurarProductoMigrado(
+                "ACAL000001", "PROD-001",
+                "Cables de Fuerza Trifásicos 25m",
+                "Cables de potencia vulcanizados 4x50mm con terminales industriales",
+                "Cables de Potencia", Producto.TIPO_ACCESORIO, 150.0, 20, prov1);
 
-        Producto p2 = productoRepository.findAll().stream()
-                .filter(p -> "PROD-002".equals(p.getCodigo()))
-                .findFirst().orElseGet(() -> {
-                    Producto p = new Producto();
-                    p.setCodigo("PROD-002");
-                    p.setNombre("Tablero de Transferencia Automática ATS");
-                    p.setDescripcion("Tablero ATS 400A para arranque automático");
-                    p.setCategoria("Tableros");
-                    p.setPrecio(500.0);
-                    p.setStock(10);
-                    p.setEstado(1);
-                    p.setProveedor(prov2);
-                    return productoRepository.save(p);
-                });
+        Producto p2 = asegurarProductoMigrado(
+                "ACAL000002", "PROD-002",
+                "Tablero de Transferencia Automática ATS",
+                "Tablero ATS 400A para conmutación y arranque automático ante corte de red",
+                "Tableros ATS", Producto.TIPO_ACCESORIO, 500.0, 10, prov2);
 
-        Producto p3 = productoRepository.findAll().stream()
-                .filter(p -> "PROD-003".equals(p.getCodigo()))
-                .findFirst().orElseGet(() -> {
-                    Producto p = new Producto();
-                    p.setCodigo("PROD-003");
-                    p.setNombre("Tanque Auxiliar de Combustible 500L");
-                    p.setDescripcion("Tanque de diésel con bomba de trasvase");
-                    p.setCategoria("Tanques");
-                    p.setPrecio(350.0);
-                    p.setStock(8);
-                    p.setEstado(1);
-                    p.setProveedor(prov1);
-                    return productoRepository.save(p);
-                });
+        Producto p3 = asegurarProductoMigrado(
+                "ACAL000003", "PROD-003",
+                "Tanque Auxiliar de Combustible 500L",
+                "Tanque externo de diésel con electrobomba de trasvase y mangueras",
+                "Tanques Auxiliares", Producto.TIPO_ACCESORIO, 350.0, 8, prov1);
 
-        Producto p4 = productoRepository.findAll().stream()
-                .filter(p -> "PROD-004".equals(p.getCodigo()))
-                .findFirst().orElseGet(() -> {
-                    Producto p = new Producto();
-                    p.setCodigo("PROD-004");
-                    p.setNombre("Filtro de Aceite Heavy Duty");
-                    p.setDescripcion("Filtro sintético para motor diésel");
-                    p.setCategoria("Filtros");
-                    p.setPrecio(45.0);
-                    p.setStock(50);
-                    p.setEstado(1);
-                    p.setProveedor(prov3);
-                    return productoRepository.save(p);
-                });
+        asegurarProductoMigrado(
+                "ACAL000004", null,
+                "Remolque Móvil Industrial de Dos Ejes",
+                "Tráiler homologado con freno inercial para traslado de grupo electrógeno a obra",
+                "Remolques", Producto.TIPO_ACCESORIO, 420.0, 6, prov1);
 
-        Producto p5 = productoRepository.findAll().stream()
-                .filter(p -> "PROD-005".equals(p.getCodigo()))
-                .findFirst().orElseGet(() -> {
-                    Producto p = new Producto();
-                    p.setCodigo("PROD-005");
-                    p.setNombre("Filtro de Aire Industrial");
-                    p.setDescripcion("Filtro primario y secundario de aire");
-                    p.setCategoria("Filtros");
-                    p.setPrecio(60.0);
-                    p.setStock(40);
-                    p.setEstado(1);
-                    p.setProveedor(prov3);
-                    return productoRepository.save(p);
-                });
+        asegurarProductoMigrado(
+                "ACAL000005", null,
+                "Banco de Distribución Eléctrica Portátil IP65",
+                "Gabinete intemperie con tomas industriales trifásicas Mennekes 63A y 32A",
+                "Tableros ATS", Producto.TIPO_ACCESORIO, 280.0, 12, prov2);
 
-        Producto p6 = productoRepository.findAll().stream()
-                .filter(p -> "PROD-006".equals(p.getCodigo()))
-                .findFirst().orElseGet(() -> {
-                    Producto p = new Producto();
-                    p.setCodigo("PROD-006");
-                    p.setNombre("Kit de O-Rings de Neopreno");
-                    p.setDescripcion("Juego de empaques para sistema hidráulico y tubos");
-                    p.setCategoria("Repuestos");
-                    p.setPrecio(25.0);
-                    p.setStock(100);
-                    p.setEstado(1);
-                    p.setProveedor(prov3);
-                    return productoRepository.save(p);
-                });
+        asegurarProductoMigrado(
+                "ACAL000006", null,
+                "Kit de Puesta a Tierra Temporal para Obra",
+                "Jabalina de cobre electrolítico con cable desnudo y conectores de bronce",
+                "Accesorios", Producto.TIPO_ACCESORIO, 95.0, 15, prov2);
+
+        // 6B. PRODUCTOS DE MANTENIMIENTO (Prefijo PDM -> tipo_uso = MANTENIMIENTO)
+        Producto p4 = asegurarProductoMigrado(
+                "PDM000001", "PROD-004",
+                "Filtro de Aceite Heavy Duty",
+                "Filtro sintético de alta eficiencia para motor diésel estacionario",
+                "Filtros", Producto.TIPO_MANTENIMIENTO, 45.0, 50, prov3);
+
+        Producto p5 = asegurarProductoMigrado(
+                "PDM000002", "PROD-005",
+                "Filtro de Aire Industrial Primario/Secundario",
+                "Cartucho filtrante doble etapa para ambientes mineros con polvo",
+                "Filtros", Producto.TIPO_MANTENIMIENTO, 60.0, 40, prov3);
+
+        Producto p6 = asegurarProductoMigrado(
+                "PDM000003", "PROD-006",
+                "Kit de O-Rings y Sellos de Neopreno",
+                "Juego de empaques de alta temperatura para líneas de combustible e hidráulicas",
+                "Repuestos", Producto.TIPO_MANTENIMIENTO, 25.0, 100, prov3);
+
+        asegurarProductoMigrado(
+                "PDM000004", null,
+                "Filtro Separador de Agua y Diésel Fleetguard",
+                "Elemento separador con vaso drenable para protección de bomba de inyección",
+                "Filtros", Producto.TIPO_MANTENIMIENTO, 75.0, 35, prov3);
+
+        asegurarProductoMigrado(
+                "PDM000005", null,
+                "Balde de Aceite Lubricante Diésel 15W-40 (5 Gal)",
+                "Lubricante multigrado API CK-4 para cambio preventivo de 250 horas",
+                "Lubricantes", Producto.TIPO_MANTENIMIENTO, 135.0, 30, prov3);
+
+        asegurarProductoMigrado(
+                "PDM000006", null,
+                "Kit de Correas y Tensor de Alternador",
+                "Juego de fajas acanaladas reforzadas para sistema de enfriamiento y carga",
+                "Repuestos", Producto.TIPO_MANTENIMIENTO, 110.0, 18, prov3);
+
+        // Completar tipo_uso en cualquier registro previo sin clasificar
+        for (Producto prodExistente : productoRepository.findAll()) {
+            String resuelto = Producto.resolverTipoUso(null, prodExistente.getCodigo(), prodExistente.getCategoria());
+            if (!resuelto.equals(prodExistente.getTipoUso())) {
+                prodExistente.setTipoUso(resuelto);
+                productoRepository.save(prodExistente);
+            }
+        }
 
         // 7. Alquileres
         if (alquilerRepository.count() == 0) {
@@ -492,6 +494,68 @@ public class DatabaseInitializer implements CommandLineRunner {
         }
 
         System.out.println("Base de datos de Neon actualizada con éxito con todos los registros necesarios.");
+    }
+
+    private Producto asegurarProductoMigrado(
+            String nuevoCodigo,
+            String codigoAnterior,
+            String nombre,
+            String descripcion,
+            String categoria,
+            String tipoUso,
+            double precio,
+            int stockBase,
+            Proveedor proveedor) {
+
+        List<Producto> actuales = productoRepository.findAll();
+        Producto existenteNuevo = actuales.stream()
+                .filter(p -> nuevoCodigo.equalsIgnoreCase(p.getCodigo()))
+                .findFirst()
+                .orElse(null);
+
+        if (existenteNuevo != null) {
+            boolean cambio = false;
+            if (!tipoUso.equals(existenteNuevo.getTipoUso())) {
+                existenteNuevo.setTipoUso(tipoUso);
+                cambio = true;
+            }
+            if (existenteNuevo.getEstado() == null) {
+                existenteNuevo.setEstado(1);
+                cambio = true;
+            }
+            return cambio ? productoRepository.save(existenteNuevo) : existenteNuevo;
+        }
+
+        if (codigoAnterior != null) {
+            Producto existenteAntiguo = actuales.stream()
+                    .filter(p -> codigoAnterior.equalsIgnoreCase(p.getCodigo()))
+                    .findFirst()
+                    .orElse(null);
+            if (existenteAntiguo != null) {
+                existenteAntiguo.setCodigo(nuevoCodigo);
+                existenteAntiguo.setNombre(nombre);
+                existenteAntiguo.setDescripcion(descripcion);
+                existenteAntiguo.setCategoria(categoria);
+                existenteAntiguo.setTipoUso(tipoUso);
+                if (existenteAntiguo.getStock() <= 0) {
+                    existenteAntiguo.setStock(stockBase);
+                }
+                existenteAntiguo.setEstado(1);
+                return productoRepository.save(existenteAntiguo);
+            }
+        }
+
+        Producto nuevo = new Producto();
+        nuevo.setCodigo(nuevoCodigo);
+        nuevo.setNombre(nombre);
+        nuevo.setDescripcion(descripcion);
+        nuevo.setCategoria(categoria);
+        nuevo.setTipoUso(tipoUso);
+        nuevo.setPrecio(precio);
+        nuevo.setStock(stockBase);
+        nuevo.setEstado(1);
+        nuevo.setProveedor(proveedor);
+        return productoRepository.save(nuevo);
     }
 
     private AlquilerDetalleProducto productoAlquilado(Producto producto) {

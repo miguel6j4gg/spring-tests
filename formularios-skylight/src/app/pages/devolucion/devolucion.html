@@ -1,0 +1,306 @@
+<div class="page-container">
+
+  @if (actaLiquidacion) {
+    <section class="form-card" style="margin-bottom: 26px; border: 2px solid #176b39;">
+      <div class="form-header" style="margin-bottom: 18px;">
+        <span class="eyebrow">ACTA DE LIQUIDACIÓN EMITIDA · CONTRATO ALQ-{{ actaLiquidacion.alquiler.id }}</span>
+        <h1>Recepción y Liquidación Procesada en PostgreSQL</h1>
+        <p>{{ actaLiquidacion.resultadoOperativo }}</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Días pactados / reales</span>
+          <strong>{{ actaLiquidacion.diasPactados }} d / {{ actaLiquidacion.diasReales }} d</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Horas de motor operadas</span>
+          <strong>{{ actaLiquidacion.horasOperadas }} h</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Recargo por mora ({{ actaLiquidacion.diasMora }} d)</span>
+          <strong>$ {{ actaLiquidacion.recargoMora }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Total servicio liquidado</span>
+          <strong>$ {{ actaLiquidacion.totalLiquidado }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Garantía devuelta</span>
+          <strong>$ {{ actaLiquidacion.montoGarantiaDevuelto }}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Garantía ejecutada</span>
+          <strong>$ {{ actaLiquidacion.montoGarantiaEjecutado }}</strong>
+        </div>
+      </div>
+
+      @if (actaLiquidacion.mantenimientoCorrectivoId) {
+        <div class="notice" style="margin-top: 0;">
+          <strong>Integración automática con Taller (Proceso 3):</strong>
+          Debido a la recepción <code>CON_FALLA</code>, el equipo pasó a estado <strong>En mantenimiento</strong>
+          y se generó automáticamente la orden correctiva <strong>MNT-{{ actaLiquidacion.mantenimientoCorrectivoId }}</strong>.
+          <a routerLink="/mantenimiento" style="margin-left: 8px; font-weight: 700;">Ir a Órdenes de Mantenimiento →</a>
+        </div>
+      }
+    </section>
+  }
+
+  <section class="form-card" style="margin-bottom: 28px;">
+    <div class="form-header">
+      <span class="eyebrow">PROCESO DE NEGOCIO 2 · RECEPCIÓN, INSPECCIÓN Y GARANTÍA</span>
+      <h1>Devolución, Inspección Técnica y Liquidación de Alquiler</h1>
+      <p>
+        Registra el retorno físico del grupo electrógeno, valida lecturas de horómetro,
+        repone accesorios a almacén, liquida mora/garantía y deriva automáticamente a taller si presenta fallas.
+      </p>
+    </div>
+
+    @if (cargando) {
+      <div class="notice">Consultando contratos vigentes pendientes de devolución...</div>
+    }
+
+    @if (!cargando && alquileresVigentes.length === 0) {
+      <div class="notice">
+        <strong>No hay contratos vigentes pendientes de retorno:</strong>
+        Todos los contratos actuales ya fueron liquidados o cancelados.
+        Puedes crear un nuevo contrato en <a routerLink="/alquiler/registrar">Contratación de Alquiler</a>.
+      </div>
+    }
+
+    @if (!cargando && alquileresVigentes.length > 0) {
+      <form [formGroup]="formulario" (ngSubmit)="procesarLiquidacion()" novalidate>
+
+        <h3 class="section-title">01. Selección del contrato vigente a recepcionar</h3>
+
+        <div class="form-grid">
+          <div class="field full">
+            <label>Contrato de alquiler en obra *</label>
+            <select
+              formControlName="alquilerId"
+              (change)="alCambiarContrato()"
+              [class.invalid]="tieneError('alquilerId')"
+            >
+              <option [ngValue]="null">Seleccione un contrato vigente</option>
+              @for (alq of alquileresVigentes; track alq.id) {
+                <option [ngValue]="alq.id">
+                  ALQ-{{ alq.id }} · {{ nombreCliente(alq) }} — {{ resumenEquipos(alq) }} ({{ alq.fechaInicio }} al {{ alq.fechaFin }})
+                </option>
+              }
+            </select>
+          </div>
+
+          @if (contratoSeleccionado) {
+            <div class="subpanel">
+              <h4>Resumen contractual y condiciones de despacho (ALQ-{{ contratoSeleccionado.id }})</h4>
+              <div class="form-grid">
+                <div class="detail">
+                  <span>Cliente / Empresa</span>
+                  <strong>{{ nombreCliente(contratoSeleccionado) }} ({{ documentoCliente(contratoSeleccionado) }})</strong>
+                </div>
+                <div class="detail">
+                  <span>Vigencia pactada</span>
+                  <strong>{{ contratoSeleccionado.fechaInicio }} al {{ contratoSeleccionado.fechaFin }}</strong>
+                </div>
+                <div class="detail">
+                  <span>Garantía en custodia</span>
+                  <strong>$ {{ contratoSeleccionado.montoGarantia }} ({{ contratoSeleccionado.tipoGarantia || 'efectivo' }})</strong>
+                </div>
+                @if (contratoSeleccionado.detalles.length > 0) {
+                  <div class="detail">
+                    <span>Equipo y horómetro de salida</span>
+                    <strong>{{ contratoSeleccionado.detalles[0].codigoEquipo }} — Salida: {{ contratoSeleccionado.detalles[0].horometroSalida }} h</strong>
+                  </div>
+                  <div class="detail full">
+                    <span>Accesorios que reingresarán a stock al liquidar ({{ contratoSeleccionado.detalles[0].productos.length }})</span>
+                    @if (contratoSeleccionado.detalles[0].productos.length > 0) {
+                      <div class="chip-list">
+                        @for (p of contratoSeleccionado.detalles[0].productos; track p.producto.id) {
+                          <span class="chip">{{ p.producto.codigo }} · {{ p.producto.nombre }} (+1 stock)</span>
+                        }
+                      </div>
+                    } @else {
+                      <strong>Sin accesorios complementarios en este despacho</strong>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <h3 class="section-title">02. Lectura técnica de retorno y diagnóstico</h3>
+
+        <div class="form-grid">
+
+          <div class="field">
+            <label>Fecha y hora real de retorno *</label>
+            <input
+              type="datetime-local"
+              formControlName="fechaRetorno"
+              [class.invalid]="tieneError('fechaRetorno')"
+            >
+            @if (diasMoraEstimados > 0) {
+              <span class="error">Retorno con {{ diasMoraEstimados }} día(s) de mora respecto al {{ contratoSeleccionado?.fechaFin }}. Se aplicará recargo automático.</span>
+            } @else {
+              <span class="hint">Dentro del plazo contractual o retorno puntual.</span>
+            }
+          </div>
+
+          <div class="field">
+            <label>Horómetro de retorno (horas) *</label>
+            <input
+              type="number"
+              step="0.1"
+              formControlName="horometroRetorno"
+              [class.invalid]="tieneError('horometroRetorno') || horasOperadasEstimadas < 0"
+            >
+            @if (horasOperadasEstimadas < 0) {
+              <span class="error">
+                Atención: menor al horómetro de salida ({{ horometroSalidaActual }} h). El backend rechazará lecturas regresivas (400 Bad Request).
+              </span>
+            } @else {
+              <span class="hint">Horas efectivas trabajadas en obra: <strong>{{ horasOperadasEstimadas }} h</strong></span>
+            }
+          </div>
+
+          <div class="field">
+            <label>Resultado de inspección técnica del equipo *</label>
+            <select formControlName="condicionEquipo" (change)="alCambiarCondicion()">
+              <option value="CONFORME">CONFORME — Equipo operativo sin daños (pasa a Disponible)</option>
+              <option value="CON_FALLA">CON FALLA / AVERÍA — Derivar a Mantenimiento Correctivo</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Resolución de garantía contractual *</label>
+            <select
+              formControlName="decisionGarantia"
+              [disabled]="formulario.get('condicionEquipo')?.value === 'CON_FALLA'"
+            >
+              <option value="DEVOLVER">DEVOLVER — Liberar garantía íntegra al cliente</option>
+              <option value="EJECUTAR">EJECUTAR — Retener garantía por daños o incumplimiento</option>
+            </select>
+            @if (formulario.get('condicionEquipo')?.value === 'CON_FALLA') {
+              <span class="hint">Al reportarse falla técnica, la garantía se ejecuta obligatoriamente.</span>
+            }
+          </div>
+
+          <div class="field full">
+            <label>Técnico inspector responsable (asignado si se abre orden correctiva)</label>
+            <select formControlName="empleadoInspectorId">
+              <option [ngValue]="null">Seleccione técnico inspector (opcional)</option>
+              @for (emp of empleados; track emp.id) {
+                <option [ngValue]="emp.id">
+                  {{ emp.nombre }} {{ emp.apellido }} — {{ emp.cargo }} (DNI: {{ emp.dni }})
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="field full">
+            <label>Informe / Observaciones de inspección de recepción *</label>
+            <textarea
+              formControlName="observacionesInspeccion"
+              placeholder="Describa el estado físico, nivel de fluidos, pruebas de arranque o diagnóstico de avería detectada..."
+              [class.invalid]="tieneError('observacionesInspeccion')"
+            ></textarea>
+            @if (tieneError('observacionesInspeccion')) {
+              <span class="error">Registre un informe de inspección de entre 5 y 300 caracteres.</span>
+            }
+          </div>
+
+        </div>
+
+        @if (errorServidor) {
+          <div class="error-message">{{ errorServidor }}</div>
+        }
+
+        <div class="form-actions">
+          <a routerLink="/alquiler" class="btn btn-secondary">Ver contratos</a>
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="procesando || !contratoSeleccionado"
+          >
+            {{ procesando ? 'Liquidando contrato en PostgreSQL...' : 'Registrar devolución y emitir liquidación →' }}
+          </button>
+        </div>
+
+      </form>
+    }
+  </section>
+
+  <section class="table-card">
+    <div class="table-header">
+      <div>
+        <span class="eyebrow">HISTORIAL DE LIQUIDACIONES</span>
+        <h1>Contratos devueltos y liquidados ({{ alquileresFinalizados.length }})</h1>
+        <p>Auditoría de retornos, horómetros finales y resolución de garantías registradas.</p>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Contrato</th>
+            <th>Cliente / Empresa</th>
+            <th>Equipo retornado</th>
+            <th>Horómetro Salida → Retorno</th>
+            <th>Garantía</th>
+            <th>Resolución Garantía</th>
+            <th>Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of alquileresFinalizados; track item.id) {
+            <tr>
+              <td><strong>ALQ-{{ item.id }}</strong></td>
+              <td>{{ nombreCliente(item) }}</td>
+              <td>{{ resumenEquipos(item) }}</td>
+              <td>
+                {{ item.detalles[0]?.horometroSalida ?? 0 }} h →
+                <strong>{{ item.detalles[0]?.horometroRetorno ?? 0 }} h</strong>
+              </td>
+              <td>$ {{ item.montoGarantia }}</td>
+              <td>
+                <span [class]="claseGarantia(item.estadoGarantia)">
+                  {{ textoEstadoGarantia(item.estadoGarantia) }}
+                </span>
+              </td>
+              <td>
+                <button type="button" class="btn-view" (click)="verHistorico(item)">Ver acta</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty">Aún no hay contratos finalizados en el historial.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</div>
+
+@if (historicoSeleccionado) {
+  <app-modal
+    [eyebrow]="'HISTORIAL LIQUIDACIÓN · ALQ-' + historicoSeleccionado.id"
+    [title]="nombreCliente(historicoSeleccionado)"
+    [subtitle]="'Periodo pactado: ' + historicoSeleccionado.fechaInicio + ' al ' + historicoSeleccionado.fechaFin"
+    (closed)="cerrarHistorico()"
+  >
+    <div class="detail"><span>Monto garantía</span><strong>$ {{ historicoSeleccionado.montoGarantia }}</strong></div>
+    <div class="detail"><span>Resolución garantía</span><strong>{{ textoEstadoGarantia(historicoSeleccionado.estadoGarantia) }}</strong></div>
+    <div class="detail"><span>Fecha resolución</span><strong>{{ historicoSeleccionado.fechaDevolucionGarantia || '—' }}</strong></div>
+    <div class="detail"><span>Equipo</span><strong>{{ resumenEquipos(historicoSeleccionado) }}</strong></div>
+    @if (historicoSeleccionado.detalles.length > 0) {
+      <div class="detail"><span>Horómetro salida</span><strong>{{ historicoSeleccionado.detalles[0].horometroSalida }} h</strong></div>
+      <div class="detail"><span>Horómetro retorno</span><strong>{{ historicoSeleccionado.detalles[0].horometroRetorno }} h</strong></div>
+      <div class="detail full"><span>Observaciones de inspección</span><strong>{{ historicoSeleccionado.detalles[0].observaciones || '—' }}</strong></div>
+    }
+    <div class="detail full"><span>Observación garantía</span><strong>{{ historicoSeleccionado.observacionesGarantia || '—' }}</strong></div>
+  </app-modal>
+}

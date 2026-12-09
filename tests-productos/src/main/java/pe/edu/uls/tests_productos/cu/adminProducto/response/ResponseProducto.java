@@ -6,6 +6,7 @@ public record ResponseProducto(
         String nombre,
         String descripcion,
         String categoria,
+        String tipoUso,
         double precio,
         int stock,
         Integer estado) {

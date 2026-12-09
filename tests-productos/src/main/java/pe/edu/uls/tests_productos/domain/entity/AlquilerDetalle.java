@@ -41,6 +41,7 @@ public class AlquilerDetalle {
 
     private String lugar;
 
+    @jakarta.persistence.Column(length = 1000)
     private String observaciones;
 
     @ManyToOne

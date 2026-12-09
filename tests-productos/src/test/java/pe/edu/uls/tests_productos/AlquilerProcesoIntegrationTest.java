@@ -70,7 +70,7 @@ public class AlquilerProcesoIntegrationTest {
     private pe.edu.uls.tests_productos.domain.entity.Entidad entidadTest;
     private static Equipo equipoDisponible;
     private static Integer equipoIdDisponible;
-    private Producto productoTest;
+    private static Producto productoTest;
     private static Integer alquilerIdCreado;
 
     @BeforeEach
@@ -101,19 +101,23 @@ public class AlquilerProcesoIntegrationTest {
             clienteTest = clienteRepository.save(nuevo);
         }
 
-        // Garantizar producto existente
-        List<Producto> productos = productoRepository.findAll();
-        if (!productos.isEmpty()) {
-            productoTest = productos.get(0);
-        } else {
-            Producto nuevoProd = new Producto();
-            nuevoProd.setCodigo("PROD-TEST-" + System.currentTimeMillis());
-            nuevoProd.setNombre("Filtro de Aceite de Alto Rendimiento");
-            nuevoProd.setCategoria("Repuestos");
-            nuevoProd.setPrecio(180.0);
-            nuevoProd.setStock(50);
-            nuevoProd.setEstado(1);
-            productoTest = productoRepository.save(nuevoProd);
+        // Garantizar producto existente con stock disponible (ordenado por ID para consistencia en PostgreSQL)
+        if (productoTest == null) {
+            productoTest = productoRepository.findAll(
+                    org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.ASC, "id"))
+                    .stream()
+                    .filter(p -> p.getStock() > 5 && (p.getEstado() == null || p.getEstado() == 1))
+                    .findFirst()
+                    .orElseGet(() -> {
+                        Producto nuevoProd = new Producto();
+                        nuevoProd.setCodigo("PROD-TEST-" + System.currentTimeMillis());
+                        nuevoProd.setNombre("Filtro de Aceite de Alto Rendimiento");
+                        nuevoProd.setCategoria("Repuestos");
+                        nuevoProd.setPrecio(180.0);
+                        nuevoProd.setStock(50);
+                        nuevoProd.setEstado(1);
+                        return productoRepository.save(nuevoProd);
+                    });
         }
     }
 

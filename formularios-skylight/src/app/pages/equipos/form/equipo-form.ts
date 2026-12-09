@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EquipoService } from '../../../services/equipo.service';
 import { RequestEquipo } from '../../../models/skylight.models';
@@ -12,12 +12,16 @@ import { RequestEquipo } from '../../../models/skylight.models';
   templateUrl: './equipo-form.html',
   styleUrl: './equipo-form.css'
 })
-export class EquipoForm {
+export class EquipoForm implements OnInit {
   private fb = inject(FormBuilder);
   private equipoService = inject(EquipoService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private cdr = inject(ChangeDetectorRef);
 
+  modoEdicion = false;
+  equipoId: number | null = null;
+  cargandoRegistro = false;
   guardando = false;
   enviado = false;
   errorServidor = '';
@@ -25,7 +29,7 @@ export class EquipoForm {
   formulario = this.fb.group({
     codigo: ['', [
       Validators.required,
-      Validators.pattern(/^[A-Za-z0-9-]{3,20}$/)
+      Validators.pattern(/^[A-Za-z0-9-]{3,30}$/)
     ]],
     nombre: ['', [
       Validators.required,
@@ -50,10 +54,53 @@ export class EquipoForm {
     combustible: ['Diesel', Validators.required],
     ubicacion: ['', [
       Validators.required,
-      Validators.minLength(3)
+      Validators.minLength(2),
+      Validators.maxLength(80)
     ]],
     estado: [1, Validators.required]
   });
+
+  ngOnInit(): void {
+    const paramId = this.route.snapshot.paramMap.get('id');
+    if (paramId) {
+      const id = Number(paramId);
+      if (!Number.isNaN(id) && id > 0) {
+        this.modoEdicion = true;
+        this.equipoId = id;
+        this.cargarEquipoExistente(id);
+      }
+    }
+  }
+
+  private cargarEquipoExistente(id: number): void {
+    this.cargandoRegistro = true;
+    this.errorServidor = '';
+
+    this.equipoService.obtenerPorId(id).subscribe({
+      next: (equipo) => {
+        this.formulario.patchValue({
+          codigo: equipo.codigo,
+          nombre: equipo.nombre,
+          modelo: equipo.modelo,
+          potencia: equipo.potencia,
+          horometro: equipo.horometro,
+          combustible: equipo.combustible || 'Diesel',
+          ubicacion: equipo.ubicacion,
+          estado: equipo.estado ?? 1
+        });
+        this.cargandoRegistro = false;
+        this.cdr.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.cargandoRegistro = false;
+        this.errorServidor =
+          typeof err.error === 'string' && err.error
+            ? err.error
+            : `No se encontró el equipo con ID #${id}.`;
+        this.cdr.markForCheck();
+      }
+    });
+  }
 
   enviar(): void {
     this.enviado = false;
@@ -78,21 +125,26 @@ export class EquipoForm {
 
     this.guardando = true;
 
-    this.equipoService.registrar(request).subscribe({
+    const peticion$ =
+      this.modoEdicion && this.equipoId !== null
+        ? this.equipoService.actualizar(this.equipoId, request)
+        : this.equipoService.registrar(request);
+
+    peticion$.subscribe({
       next: () => {
         this.guardando = false;
         this.enviado = true;
         this.cdr.markForCheck();
         setTimeout(() => {
           this.router.navigate(['/equipos']);
-        }, 1100);
+        }, 1000);
       },
       error: (err: HttpErrorResponse) => {
         this.guardando = false;
         this.errorServidor =
           typeof err.error === 'string' && err.error
             ? err.error
-            : 'No se pudo registrar el equipo en la base de datos.';
+            : 'No se pudo guardar el equipo en la base de datos.';
         this.cdr.markForCheck();
       }
     });

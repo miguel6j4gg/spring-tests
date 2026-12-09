@@ -39,6 +39,8 @@ public class Alquiler {
     private String tipoGarantia; // efectivo, cheque, carta_fianza
     private Integer estadoGarantia; // 0=pendiente, 1=devuelta, 2=ejecutada
     private LocalDate fechaDevolucionGarantia;
+
+    @Column(length = 1000)
     private String observacionesGarantia;
 
     @ManyToOne

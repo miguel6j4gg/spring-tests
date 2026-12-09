@@ -6,41 +6,23 @@ import java.util.List;
 import pe.edu.uls.tests_productos.cu.adminProducto.response.ResponseProducto;
 
 public record ResponseMantenimiento(
+        int id,
+        LocalDate fechaSolicitud,
+        LocalDate fechaProgramada,
+        LocalDate fechaRealizado,
+        String tipo,
+        String observaciones,
+        Integer estadoOrden,
+        int equipoId,
+        String codigoEquipo,
+        Integer empleadoId,
+        List<DetalleMantenimientoResponse> detalles) {
 
-                int id,
-
-                LocalDate fechaSolicitud,
-
-                LocalDate fechaProgramada,
-
-                LocalDate fechaRealizado,
-
-                String tipo,
-
-                String observaciones,
-
-                int equipoId,
-
-                String codigoEquipo,
-
-                Integer empleadoId,
-
-                List<DetalleMantenimientoResponse> detalles
-
-) {
-
-        public record DetalleMantenimientoResponse(
-
-                        int id,
-
-                        List<ResponseProducto> productos,
-
-                        int cantidad,
-
-                        String descripcion,
-
-                        String observaciones
-
-        ) {
-        }
+    public record DetalleMantenimientoResponse(
+            int id,
+            List<ResponseProducto> productos,
+            int cantidad,
+            String descripcion,
+            String observaciones) {
+    }
 }

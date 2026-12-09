@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Equipo } from '../../../models/skylight.models';
@@ -19,19 +20,28 @@ export class EquipoList implements OnInit {
   registros: Equipo[] = [];
   ubicacionesDisponibles: string[] = [];
   ubicacionFiltro = '';
+  idBusqueda: number | null = null;
 
   cargando = true;
+  procesandoEliminacion = false;
   errorServidor = '';
+  mensajeExito = '';
+
   seleccionado: Equipo | null = null;
+  porEliminar: Equipo | null = null;
 
   ngOnInit(): void {
     this.cargarEquipos();
   }
 
-  cargarEquipos(): void {
+  cargarEquipos(limpiarMensajes = true): void {
     this.cargando = true;
     this.errorServidor = '';
+    if (limpiarMensajes) {
+      this.mensajeExito = '';
+    }
     this.ubicacionFiltro = '';
+    this.idBusqueda = null;
 
     this.equipoService.listar().subscribe({
       next: (equipos) => {
@@ -51,7 +61,38 @@ export class EquipoList implements OnInit {
     });
   }
 
+  consultarPorId(): void {
+    this.errorServidor = '';
+    this.mensajeExito = '';
+
+    if (this.idBusqueda === null || Number.isNaN(Number(this.idBusqueda)) || Number(this.idBusqueda) <= 0) {
+      this.errorServidor = 'Ingrese un ID numérico válido mayor a cero para consultar.';
+      return;
+    }
+
+    const id = Number(this.idBusqueda);
+    this.cargando = true;
+
+    this.equipoService.obtenerPorId(id).subscribe({
+      next: (equipo) => {
+        this.registros = [equipo];
+        this.seleccionado = equipo;
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.cargando = false;
+        this.errorServidor =
+          typeof err.error === 'string' && err.error
+            ? err.error
+            : `No se encontró ningún equipo con el ID #${id}.`;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   filtrarPorUbicacion(): void {
+    this.mensajeExito = '';
     if (!this.ubicacionFiltro) {
       this.cargarEquipos();
       return;
@@ -72,6 +113,64 @@ export class EquipoList implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  ver(item: Equipo): void {
+    this.errorServidor = '';
+    this.equipoService.obtenerPorId(item.id).subscribe({
+      next: (fresco) => {
+        this.seleccionado = fresco;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.seleccionado = item;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  cerrar(): void {
+    this.seleccionado = null;
+  }
+
+  solicitarEliminar(item: Equipo): void {
+    this.errorServidor = '';
+    this.mensajeExito = '';
+    this.porEliminar = item;
+  }
+
+  cancelarEliminar(): void {
+    this.porEliminar = null;
+  }
+
+  confirmarEliminar(): void {
+    if (!this.porEliminar) return;
+
+    const objetivo = this.porEliminar;
+    this.procesandoEliminacion = true;
+    this.errorServidor = '';
+
+    this.equipoService.eliminar(objetivo.id).subscribe({
+      next: () => {
+        this.procesandoEliminacion = false;
+        this.porEliminar = null;
+        this.mensajeExito = `Equipo ${objetivo.codigo} (#${objetivo.id}) eliminado correctamente de PostgreSQL.`;
+        this.cargarEquipos(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.procesandoEliminacion = false;
+        this.porEliminar = null;
+        this.errorServidor =
+          typeof err.error === 'string' && err.error
+            ? err.error
+            : `No fue posible eliminar el equipo ${objetivo.codigo}.`;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  contarPorEstado(estado: number): number {
+    return this.registros.filter((e) => e.estado === estado).length;
   }
 
   textoEstado(estado: number | null): string {
@@ -98,13 +197,5 @@ export class EquipoList implements OnInit {
       default:
         return 'badge badge-neutral';
     }
-  }
-
-  ver(item: Equipo): void {
-    this.seleccionado = item;
-  }
-
-  cerrar(): void {
-    this.seleccionado = null;
   }
 }

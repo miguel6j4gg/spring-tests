@@ -3,13 +3,18 @@
   <section class="form-card">
 
     <div class="form-header">
-      <span class="eyebrow">FLOTA SKYLIGHT</span>
-      <h1>Registrar nuevo equipo</h1>
+      <span class="eyebrow">CATÁLOGO CRUD 1 · FLOTA SKYLIGHT</span>
+      <h1>{{ modoEdicion ? 'Actualizar equipo #' + equipoId : 'Registrar nuevo equipo' }}</h1>
       <p>
-        Incorpora un grupo electrógeno o maquinaria al catálogo operativo
-        en la base de datos PostgreSQL.
+        {{ modoEdicion
+          ? 'Modifica los parámetros técnicos, ubicación o estado del grupo electrógeno en PostgreSQL.'
+          : 'Incorpora un grupo electrógeno o maquinaria al catálogo operativo en PostgreSQL.' }}
       </p>
     </div>
+
+    @if (cargandoRegistro) {
+      <div class="notice">Consultando datos actuales del equipo #{{ equipoId }} en el servidor...</div>
+    }
 
     <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
 
@@ -26,7 +31,7 @@
             [class.invalid]="tieneError('codigo')"
           >
           @if (tieneError('codigo')) {
-            <span class="error">Ingrese un código alfanumérico válido (ej. GE-005).</span>
+            <span class="error">Ingrese un código alfanumérico válido de 3 a 30 caracteres (ej. GE-005).</span>
           }
         </div>
 
@@ -88,7 +93,7 @@
         </div>
 
         <div class="field">
-          <label>Horómetro inicial (horas) *</label>
+          <label>Horómetro acumulado (horas) *</label>
           <input
             type="number"
             formControlName="horometro"
@@ -116,11 +121,12 @@
         </div>
 
         <div class="field">
-          <label>Estado inicial *</label>
+          <label>Estado operativo *</label>
           <select formControlName="estado">
             <option [ngValue]="1">Disponible</option>
             <option [ngValue]="2">Alquilado</option>
             <option [ngValue]="3">En mantenimiento</option>
+            <option [ngValue]="0">Inactivo / Baja</option>
           </select>
         </div>
 
@@ -132,14 +138,14 @@
 
       @if (enviado) {
         <div class="success-message">
-          ✓ Equipo guardado exitosamente en PostgreSQL. Redirigiendo al listado...
+          ✓ {{ modoEdicion ? 'Equipo actualizado' : 'Equipo registrado' }} exitosamente en PostgreSQL. Redirigiendo al listado...
         </div>
       }
 
       <div class="form-actions">
-        <a routerLink=".." class="btn btn-secondary">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="guardando">
-          {{ guardando ? 'Guardando...' : 'Registrar equipo →' }}
+        <a routerLink="/equipos" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary" [disabled]="guardando || cargandoRegistro">
+          {{ guardando ? 'Guardando...' : (modoEdicion ? 'Guardar cambios →' : 'Registrar equipo →') }}
         </button>
       </div>
 

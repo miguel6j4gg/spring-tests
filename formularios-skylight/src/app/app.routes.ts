@@ -17,9 +17,19 @@ export const routes: Routes = [
       import('./pages/equipos/equipos.routes').then(m => m.EQUIPOS_ROUTES)
   },
   {
+    path: 'productos',
+    loadChildren: () =>
+      import('./pages/productos/productos.routes').then(m => m.PRODUCTOS_ROUTES)
+  },
+  {
     path: 'alquiler',
     loadChildren: () =>
       import('./pages/alquiler/alquiler.routes').then(m => m.ALQUILER_ROUTES)
+  },
+  {
+    path: 'devolucion',
+    loadComponent: () =>
+      import('./pages/devolucion/devolucion').then(m => m.Devolucion)
   },
   {
     path: 'mantenimiento',

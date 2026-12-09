@@ -1,0 +1,199 @@
+<div class="page-container">
+  <section class="table-card">
+    <div class="table-header">
+      <div>
+        <span class="eyebrow">CATÁLOGO CRUD 2 · ALMACÉN E INSUMOS</span>
+        <h1>Productos de Mantenimiento y Accesorios de Alquiler</h1>
+        <p>PDM = insumos consumidos en taller · ACAL = componentes que salen con el grupo electrógeno alquilado.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" (click)="cargarProductos()">Ver todos</button>
+        <a routerLink="registrar" class="btn btn-primary">+ Registrar producto</a>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span>Ítems en catálogo</span>
+        <strong>{{ registros.length }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Stock total acumulado</span>
+        <strong>{{ totalUnidadesStock() }} u.</strong>
+      </div>
+      <div class="kpi-card">
+        <span>PDM activos (mantenimiento)</span>
+        <strong>{{ contarPorTipo('MANTENIMIENTO') }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>ACAL activos (alquiler)</span>
+        <strong>{{ contarPorTipo('ACCESORIO') }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Stock crítico (≤ 5)</span>
+        <strong>{{ productosStockCritico() }}</strong>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label for="buscarProductoId">Consultar por ID:</label>
+        <input
+          id="buscarProductoId"
+          type="number"
+          min="1"
+          placeholder="Ej. 1"
+          [(ngModel)]="idBusqueda"
+          (keyup.enter)="consultarPorId()"
+          style="width: 115px;"
+        >
+        <button type="button" class="btn btn-secondary btn-sm" (click)="consultarPorId()">
+          Buscar ID
+        </button>
+      </div>
+
+      <div class="filter-group">
+        <label for="filtroTipo">Clasificación:</label>
+        <select id="filtroTipo" [(ngModel)]="tipoFiltro" (change)="filtrarPorTipo()">
+          <option value="">PDM y ACAL</option>
+          <option value="MANTENIMIENTO">PDM · Mantenimiento</option>
+          <option value="ACCESORIO">ACAL · Accesorios de alquiler</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filtroCategoria">Categoría:</label>
+        <select id="filtroCategoria" [(ngModel)]="categoriaFiltro" (change)="filtrarPorCategoria()">
+          <option value="">Todas las categorías</option>
+          @for (cat of categoriasDisponibles; track cat) {
+            <option [value]="cat">{{ cat }}</option>
+          }
+        </select>
+      </div>
+
+      <span class="filter-count">{{ registros.length }} producto(s) en listado</span>
+    </div>
+
+    @if (mensajeExito) {
+      <div class="success-message" style="margin-top: 0; margin-bottom: 18px;">
+        ✓ {{ mensajeExito }}
+      </div>
+    }
+
+    @if (errorServidor) {
+      <div class="error-message" style="margin-top: 0; margin-bottom: 18px;">
+        {{ errorServidor }}
+      </div>
+    }
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Código</th>
+            <th>Nombre</th>
+            <th>Clasificación</th>
+            <th>Categoría</th>
+            <th>Precio Unit.</th>
+            <th>Stock actual</th>
+            <th>Estado</th>
+            <th>Acciones CRUD</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando) {
+            <tr>
+              <td colspan="9" class="empty">Consultando catálogo de productos en PostgreSQL...</td>
+            </tr>
+          } @else {
+            @for (item of registros; track item.id) {
+              <tr>
+                <td>#{{ item.id }}</td>
+                <td><strong>{{ item.codigo }}</strong></td>
+                <td>{{ item.nombre }}</td>
+                <td><span [class]="claseTipo(item.tipoUso)">{{ textoTipo(item.tipoUso) }}</span></td>
+                <td>{{ item.categoria }}</td>
+                <td>$ {{ item.precio }}</td>
+                <td>
+                  <span [class]="claseStock(item.stock)">
+                    {{ item.stock }} {{ item.stock === 1 ? 'unidad' : 'unidades' }}
+                  </span>
+                </td>
+                <td><span [class]="claseEstado(item.estado)">{{ textoEstado(item.estado) }}</span></td>
+                <td>
+                  <div class="action-group">
+                    <button type="button" class="btn-view" (click)="ver(item)">Ver</button>
+                    <a [routerLink]="['editar', item.id]" class="btn-edit">Editar</a>
+                    <button type="button" class="btn-delete" (click)="solicitarEliminar(item)">Eliminar</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="empty">No hay productos registrados para el criterio seleccionado.</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+@if (seleccionado) {
+  <app-modal
+    [eyebrow]="'CONSULTA POR ID #' + seleccionado.id + ' · ' + seleccionado.codigo"
+    [title]="seleccionado.nombre"
+    [subtitle]="'Categoría: ' + seleccionado.categoria"
+    (closed)="cerrar()"
+  >
+    <div class="detail"><span>ID interno (PK)</span><strong>#{{ seleccionado.id }}</strong></div>
+    <div class="detail"><span>Código SKU</span><strong>{{ seleccionado.codigo }}</strong></div>
+    <div class="detail"><span>Clasificación</span><strong>{{ textoTipo(seleccionado.tipoUso) }}</strong></div>
+    <div class="detail"><span>Categoría</span><strong>{{ seleccionado.categoria }}</strong></div>
+    <div class="detail"><span>Precio unitario</span><strong>$ {{ seleccionado.precio }}</strong></div>
+    <div class="detail"><span>Stock disponible</span><strong>{{ seleccionado.stock }} unidades</strong></div>
+    <div class="detail"><span>Estado en catálogo</span><strong>{{ textoEstado(seleccionado.estado) }}</strong></div>
+    <div class="detail full">
+      <span>Descripción técnica</span>
+      <strong>{{ seleccionado.descripcion || 'Sin descripción adicional registrada.' }}</strong>
+    </div>
+
+    <a
+      modal-actions
+      [routerLink]="['/productos/editar', seleccionado.id]"
+      class="btn btn-primary"
+      (click)="cerrar()"
+    >
+      Editar producto
+    </a>
+  </app-modal>
+}
+
+@if (porEliminar) {
+  <app-modal
+    [eyebrow]="'CONFIRMAR ELIMINACIÓN · ID #' + porEliminar.id"
+    [title]="'¿Eliminar producto ' + porEliminar.codigo + '?'"
+    [subtitle]="porEliminar.nombre + ' (Stock: ' + porEliminar.stock + ')'"
+    (closed)="cancelarEliminar()"
+  >
+    <div class="detail full">
+      <span>Advertencia de integridad referencial</span>
+      <strong>
+        Esta acción ejecutará <code>DELETE /productos/{{ porEliminar.id }}</code> en PostgreSQL.
+        Si el repuesto o accesorio ya forma parte de contratos de alquiler u órdenes de mantenimiento, el servidor impedirá el borrado físico para resguardar la trazabilidad contable.
+      </strong>
+    </div>
+
+    <button
+      modal-actions
+      type="button"
+      class="btn btn-danger"
+      [disabled]="procesandoEliminacion"
+      (click)="confirmarEliminar()"
+    >
+      {{ procesandoEliminacion ? 'Eliminando...' : 'Sí, eliminar producto' }}
+    </button>
+  </app-modal>
+}

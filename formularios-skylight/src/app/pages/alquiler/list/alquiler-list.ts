@@ -1,4 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
@@ -12,7 +14,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
 @Component({
   selector: 'app-alquiler-list',
   standalone: true,
-  imports: [RouterLink, ModalComponent],
+  imports: [RouterLink, FormsModule, ModalComponent],
   templateUrl: './alquiler-list.html',
   styleUrl: './alquiler-list.css'
 })
@@ -21,22 +23,35 @@ export class AlquilerList implements OnInit {
   private catalogoService = inject(CatalogoService);
   private cdr = inject(ChangeDetectorRef);
 
+  todosLosRegistros: AlquilerResponse[] = [];
   registros: AlquilerResponse[] = [];
   mapaEntidades = new Map<number, EntidadOpcion>();
+
+  estadoFiltro = '';
+  modeloBusqueda = '';
 
   cargando = true;
   procesando = false;
   errorServidor = '';
   mensajeExito = '';
+
   seleccionado: AlquilerResponse | null = null;
+  porCancelar: AlquilerResponse | null = null;
+  motivoCancelacion = '';
+  errorCancelacion = '';
 
   ngOnInit(): void {
     this.cargarDatos();
   }
 
-  cargarDatos(): void {
+  cargarDatos(limpiarMensajes = true): void {
     this.cargando = true;
     this.errorServidor = '';
+    if (limpiarMensajes) {
+      this.mensajeExito = '';
+    }
+    this.estadoFiltro = '';
+    this.modeloBusqueda = '';
 
     forkJoin({
       alquileres: this.alquilerService.listar(),
@@ -47,7 +62,8 @@ export class AlquilerList implements OnInit {
         for (const ent of entidades) {
           this.mapaEntidades.set(ent.entidadId, ent);
         }
-        this.registros = [...alquileres].sort((a, b) => b.id - a.id);
+        this.todosLosRegistros = [...alquileres].sort((a, b) => b.id - a.id);
+        this.registros = [...this.todosLosRegistros];
         this.cargando = false;
         this.cdr.markForCheck();
       },
@@ -58,6 +74,47 @@ export class AlquilerList implements OnInit {
         this.cdr.markForCheck();
       }
     });
+  }
+
+  aplicarFiltroEstado(): void {
+    if (!this.estadoFiltro) {
+      this.registros = [...this.todosLosRegistros];
+      return;
+    }
+    const estadoNum = Number(this.estadoFiltro);
+    this.registros = this.todosLosRegistros.filter((r) => r.estado === estadoNum);
+  }
+
+  buscarPorModelo(): void {
+    this.errorServidor = '';
+    this.mensajeExito = '';
+    const termino = this.modeloBusqueda.trim();
+    if (!termino) {
+      this.cargarDatos();
+      return;
+    }
+
+    this.cargando = true;
+    this.alquilerService.buscarPorModelo(termino).subscribe({
+      next: (lista) => {
+        this.registros = [...lista].sort((a, b) => b.id - a.id);
+        this.cargando = false;
+        this.cdr.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.cargando = false;
+        this.registros = [];
+        this.errorServidor =
+          typeof err.error === 'string' && err.error
+            ? err.error
+            : `No se encontraron contratos para el modelo "${termino}".`;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  contarPorEstado(estado: number): number {
+    return this.todosLosRegistros.filter((r) => r.estado === estado).length;
   }
 
   nombreCliente(item: AlquilerResponse): string {
@@ -94,6 +151,8 @@ export class AlquilerList implements OnInit {
         return 'Vigente';
       case 2:
         return 'Finalizado';
+      case 3:
+        return 'Cancelado';
       default:
         return 'Pendiente';
     }
@@ -105,6 +164,8 @@ export class AlquilerList implements OnInit {
         return 'badge badge-success';
       case 2:
         return 'badge badge-neutral';
+      case 3:
+        return 'badge badge-danger';
       default:
         return 'badge';
     }
@@ -124,7 +185,7 @@ export class AlquilerList implements OnInit {
   }
 
   ver(item: AlquilerResponse): void {
-    this.mensajeExito = '';
+    this.errorServidor = '';
     this.seleccionado = item;
   }
 
@@ -132,40 +193,46 @@ export class AlquilerList implements OnInit {
     this.seleccionado = null;
   }
 
-  finalizarAlquiler(item: AlquilerResponse): void {
+  abrirModalCancelar(item: AlquilerResponse): void {
+    this.seleccionado = null;
+    this.porCancelar = item;
+    this.motivoCancelacion = '';
+    this.errorCancelacion = '';
+  }
+
+  cerrarModalCancelar(): void {
+    this.porCancelar = null;
+    this.motivoCancelacion = '';
+    this.errorCancelacion = '';
+  }
+
+  confirmarCancelacion(): void {
+    if (!this.porCancelar) return;
+
+    const motivo = this.motivoCancelacion.trim();
+    if (motivo.length < 5) {
+      this.errorCancelacion = 'Ingrese un motivo válido de al menos 5 caracteres.';
+      return;
+    }
+
     this.procesando = true;
-    this.errorServidor = '';
+    this.errorCancelacion = '';
 
-    const hoy = new Date().toLocaleDateString('en-CA');
-    const fechaBase = hoy >= item.fechaInicio ? hoy : item.fechaInicio;
-    const detalle0 = item.detalles?.[0];
-    const horometroFinal = detalle0
-      ? Math.max(detalle0.horometroRetorno || 0, (detalle0.horometroSalida || 0) + 10)
-      : null;
-
-    this.alquilerService
-      .actualizar(item.id, {
-        estado: 2,
-        estadoGarantia: 1,
-        fechaDevolucionGarantia: fechaBase,
-        fechaRetorno: `${fechaBase}T18:00:00`,
-        horometroRetorno: horometroFinal
-      })
-      .subscribe({
-        next: (actualizado) => {
-          this.procesando = false;
-          this.seleccionado = actualizado;
-          this.registros = this.registros.map((r) =>
-            r.id === actualizado.id ? actualizado : r
-          );
-          this.mensajeExito = `Contrato ALQ-${actualizado.id} finalizado y equipo liberado a Disponible en BD.`;
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.procesando = false;
-          this.errorServidor = 'No se pudo finalizar el contrato de alquiler.';
-          this.cdr.markForCheck();
-        }
-      });
+    this.alquilerService.cancelar(this.porCancelar.id, { motivo }).subscribe({
+      next: (actualizado) => {
+        this.procesando = false;
+        this.porCancelar = null;
+        this.mensajeExito = `Contrato ALQ-${actualizado.id} cancelado. El equipo volvió a estado Disponible y se repuso el stock de accesorios.`;
+        this.cargarDatos(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.procesando = false;
+        this.errorCancelacion =
+          typeof err.error === 'string' && err.error
+            ? err.error
+            : 'No fue posible cancelar el contrato de alquiler.';
+        this.cdr.markForCheck();
+      }
+    });
   }
 }

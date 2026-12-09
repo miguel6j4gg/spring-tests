@@ -19,6 +19,10 @@ public class ProductoMapperBean implements ProductoMapper {
         producto.setNombre(requestProducto.nombre());
         producto.setDescripcion(requestProducto.descripcion());
         producto.setCategoria(requestProducto.categoria());
+        producto.setTipoUso(Producto.resolverTipoUso(
+                requestProducto.tipoUso(),
+                requestProducto.codigo(),
+                requestProducto.categoria()));
         producto.setPrecio(requestProducto.precio());
         producto.setStock(requestProducto.stock());
         producto.setEstado(requestProducto.estado());
@@ -34,6 +38,7 @@ public class ProductoMapperBean implements ProductoMapper {
                 producto.getNombre(),
                 producto.getDescripcion(),
                 producto.getCategoria(),
+                producto.getTipoUso(),
                 producto.getPrecio(),
                 producto.getStock(),
                 producto.getEstado()

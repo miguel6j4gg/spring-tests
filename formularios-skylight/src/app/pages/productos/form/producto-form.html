@@ -1,0 +1,151 @@
+<div class="page-container">
+
+  <section class="form-card">
+
+    <div class="form-header">
+      <span class="eyebrow">CATÁLOGO CRUD 2 · ALMACÉN E INSUMOS</span>
+      <h1>{{ modoEdicion ? 'Actualizar producto #' + productoId : 'Registrar nuevo producto' }}</h1>
+      <p>
+        {{ modoEdicion
+          ? 'Actualiza el precio, stock disponible, categoría o estado del repuesto/accesorio en PostgreSQL.'
+          : 'Registra un nuevo filtro, repuesto, tablero o accesorio industrial en el almacén central.' }}
+      </p>
+    </div>
+
+    @if (cargandoRegistro) {
+      <div class="notice">Consultando datos actuales del producto #{{ productoId }} en PostgreSQL...</div>
+    }
+
+    <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+
+      <h3 class="section-title">01. Identificación y clasificación</h3>
+
+      <div class="form-grid">
+
+        <div class="field full">
+          <label>Clasificación del ítem *</label>
+          <select formControlName="tipoUso" (change)="alCambiarTipo()">
+            <option value="MANTENIMIENTO">PDM — Producto de mantenimiento (se consume en taller)</option>
+            <option value="ACCESORIO">ACAL — Accesorio de alquiler (sale con el grupo electrógeno)</option>
+          </select>
+          <span class="hint">
+            Los PDM solo aparecen en Mantenimiento; los ACAL solo aparecen en Alquiler.
+          </span>
+        </div>
+
+        <div class="field">
+          <label>Código único *</label>
+          <input
+            type="text"
+            formControlName="codigo"
+            [placeholder]="'Ej. ' + prefijoSugerido + '000007'"
+            [class.invalid]="tieneError('codigo')"
+          >
+          @if (tieneError('codigo')) {
+            <span class="error">Ingrese un código alfanumérico válido de 3 a 30 caracteres (ej. {{ prefijoSugerido }}000007).</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Nombre del producto o repuesto *</label>
+          <input
+            type="text"
+            formControlName="nombre"
+            placeholder="Ej. Filtro Separador de Agua Fleetguard"
+            [class.invalid]="tieneError('nombre')"
+          >
+          @if (tieneError('nombre')) {
+            <span class="error">Ingrese un nombre descriptivo (entre 3 y 120 caracteres).</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Categoría *</label>
+          <select formControlName="categoria" [class.invalid]="tieneError('categoria')">
+            @for (cat of categoriasDisponibles; track cat) {
+              <option [value]="cat">{{ cat }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Estado en catálogo *</label>
+          <select formControlName="estado">
+            <option [ngValue]="1">Activo (habilitado para operaciones)</option>
+            <option [ngValue]="0">Inactivo (suspendido)</option>
+          </select>
+        </div>
+
+      </div>
+
+      <h3 class="section-title">02. Valorización, inventario y ficha técnica</h3>
+
+      <div class="form-grid">
+
+        <div class="field">
+          <label>Precio unitario ($) *</label>
+          <input
+            type="number"
+            formControlName="precio"
+            min="0.01"
+            step="0.5"
+            placeholder="Ej. 85.00"
+            [class.invalid]="tieneError('precio')"
+          >
+          @if (tieneError('precio')) {
+            <span class="error">El precio unitario debe ser mayor a 0.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label>Stock en almacén (unidades) *</label>
+          <input
+            type="number"
+            formControlName="stock"
+            min="0"
+            step="1"
+            placeholder="Ej. 25"
+            [class.invalid]="tieneError('stock')"
+          >
+          <span class="hint">Este stock se descuenta y repone automáticamente en alquileres y mantenimientos.</span>
+          @if (tieneError('stock')) {
+            <span class="error">El stock debe ser un número entero mayor o igual a 0.</span>
+          }
+        </div>
+
+        <div class="field full">
+          <label>Descripción técnica *</label>
+          <textarea
+            formControlName="descripcion"
+            placeholder="Detalle compatibilidad de motores, capacidad, amperaje o especificación técnica..."
+            [class.invalid]="tieneError('descripcion')"
+          ></textarea>
+          @if (tieneError('descripcion')) {
+            <span class="error">Ingrese una descripción técnica entre 5 y 255 caracteres.</span>
+          }
+        </div>
+
+      </div>
+
+      @if (errorServidor) {
+        <div class="error-message">{{ errorServidor }}</div>
+      }
+
+      @if (enviado) {
+        <div class="success-message">
+          ✓ {{ modoEdicion ? 'Producto actualizado' : 'Producto registrado' }} exitosamente en PostgreSQL. Redirigiendo al listado...
+        </div>
+      }
+
+      <div class="form-actions">
+        <a routerLink="/productos" class="btn btn-secondary">Cancelar</a>
+        <button type="submit" class="btn btn-primary" [disabled]="guardando || cargandoRegistro">
+          {{ guardando ? 'Guardando...' : (modoEdicion ? 'Guardar cambios →' : 'Registrar producto →') }}
+        </button>
+      </div>
+
+    </form>
+
+  </section>
+
+</div>

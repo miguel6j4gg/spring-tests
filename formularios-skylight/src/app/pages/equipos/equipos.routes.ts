@@ -10,5 +10,10 @@ export const EQUIPOS_ROUTES: Routes = [
     path: 'registrar',
     loadComponent: () =>
       import('./form/equipo-form').then((m) => m.EquipoForm)
+  },
+  {
+    path: 'editar/:id',
+    loadComponent: () =>
+      import('./form/equipo-form').then((m) => m.EquipoForm)
   }
 ];

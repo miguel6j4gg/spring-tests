@@ -86,12 +86,12 @@ export class AlquilerForm implements OnInit {
     forkJoin({
       entidades: this.catalogoService.listarEntidadesDisponibles(),
       equipos: this.equipoService.listar(),
-      productos: this.catalogoService.listarProductos()
+      productos: this.catalogoService.listarAccesoriosAlquiler()
     }).subscribe({
       next: ({ entidades, equipos, productos }) => {
         this.entidades = entidades;
         this.equiposDisponibles = equipos.filter((e) => e.estado === 1);
-        this.productosDisponibles = productos.filter((p) => p.stock > 0);
+        this.productosDisponibles = productos.filter((p) => p.stock > 0 && p.estado === 1);
         this.cargandoCatalogos = false;
         this.cdr.markForCheck();
       },
@@ -190,6 +190,18 @@ export class AlquilerForm implements OnInit {
           typeof err.error === 'string' && err.error
             ? err.error
             : 'Ocurrió un error al registrar el contrato de alquiler.';
+        if (err.status === 409) {
+          forkJoin({
+            equipos: this.equipoService.listar(),
+            productos: this.catalogoService.listarAccesoriosAlquiler()
+          }).subscribe({
+            next: ({ equipos, productos }) => {
+              this.equiposDisponibles = equipos.filter((e) => e.estado === 1);
+              this.productosDisponibles = productos.filter((p) => p.stock > 0 && p.estado === 1);
+              this.cdr.markForCheck();
+            }
+          });
+        }
         this.cdr.markForCheck();
       }
     });

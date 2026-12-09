@@ -28,6 +28,14 @@ export class CatalogoService {
     return this.http.get<Producto[]>(`${API_BASE_URL}/productos`);
   }
 
+  listarAccesoriosAlquiler(): Observable<Producto[]> {
+    return this.http.get<Producto[]>(`${API_BASE_URL}/productos/tipo/ACCESORIO`);
+  }
+
+  listarProductosMantenimiento(): Observable<Producto[]> {
+    return this.http.get<Producto[]>(`${API_BASE_URL}/productos/tipo/MANTENIMIENTO`);
+  }
+
   listarEmpleados(): Observable<Empleado[]> {
     return this.http.get<Empleado[]>(`${API_BASE_URL}/empleados`);
   }

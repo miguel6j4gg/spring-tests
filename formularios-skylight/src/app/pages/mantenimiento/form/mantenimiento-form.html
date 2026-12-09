@@ -3,16 +3,16 @@
   <section class="form-card">
 
     <div class="form-header">
-      <span class="eyebrow">SERVICIO TÉCNICO</span>
-      <h1>Programar mantenimiento técnico</h1>
+      <span class="eyebrow">PROCESO DE NEGOCIO 3 · PROGRAMACIÓN EN TALLER</span>
+      <h1>Programar orden de mantenimiento técnico</h1>
       <p>
-        Registra una orden de mantenimiento (Cabecera - Detalle) asignando equipo,
-        especialista responsable e insumos de almacén desde PostgreSQL.
+        Abre una orden técnica (Cabecera - Detalle) validando disponibilidad del equipo,
+        stock de repuestos y bloqueando la unidad en estado <em>En mantenimiento</em>.
       </p>
     </div>
 
     @if (cargandoCatalogos) {
-      <div class="notice">Cargando flota de equipos, especialistas técnicos y repuestos desde la base de datos...</div>
+      <div class="notice">Cargando flota de equipos, especialistas técnicos y repuestos desde PostgreSQL...</div>
     }
 
     <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
@@ -30,12 +30,13 @@
             <option [ngValue]="null">Seleccione un equipo de la flota</option>
             @for (eq of equipos; track eq.id) {
               <option [ngValue]="eq.id">
-                {{ eq.codigo }} — {{ eq.nombre }} ({{ eq.modelo }} · {{ eq.horometro }} h · {{ eq.ubicacion }})
+                [{{ etiquetaEstadoEquipo(eq.estado) }}] {{ eq.codigo }} — {{ eq.nombre }} ({{ eq.modelo }} · {{ eq.horometro }} h · {{ eq.ubicacion }})
               </option>
             }
           </select>
+          <span class="hint">Regla de negocio: el backend rechazará (409 Conflict) intervenir equipos actualmente alquilados en obra.</span>
           @if (tieneError('equipoId')) {
-            <span class="error">Seleccione el equipo que recibirá mantenimiento.</span>
+            <span class="error">Seleccione el equipo que ingresará a taller.</span>
           }
         </div>
 
@@ -45,10 +46,10 @@
             formControlName="empleadoId"
             [class.invalid]="tieneError('empleadoId')"
           >
-            <option [ngValue]="null">Seleccione un técnico</option>
+            <option [ngValue]="null">Seleccione un técnico activo</option>
             @for (emp of empleados; track emp.id) {
               <option [ngValue]="emp.id">
-                {{ emp.nombre }} {{ emp.apellido }} — {{ emp.cargo }}
+                {{ emp.nombre }} {{ emp.apellido }} — {{ emp.cargo }} (DNI: {{ emp.dni }})
               </option>
             }
           </select>
@@ -94,12 +95,12 @@
 
       </div>
 
-      <h3 class="section-title">02. Actividad técnica y repuestos (Detalle)</h3>
+      <h3 class="section-title">02. Actividad técnica y repuestos a emplear (Detalle)</h3>
 
       <div class="form-grid">
 
         <div class="field">
-          <label>Cantidad de intervenciones / kits *</label>
+          <label>Unidades a consumir por cada repuesto seleccionado *</label>
           <input
             type="number"
             formControlName="cantidad"
@@ -107,6 +108,7 @@
             max="100"
             [class.invalid]="tieneError('cantidad')"
           >
+          <span class="hint">Esta cantidad se descontará del stock del almacén al ejecutar la orden.</span>
           @if (tieneError('cantidad')) {
             <span class="error">Ingrese una cantidad mayor o igual a 1.</span>
           }
@@ -134,7 +136,7 @@
         </div>
 
         <div class="field full">
-          <label>Repuestos e insumos requeridos (opcional)</label>
+          <label>Productos e insumos para mantenimiento — PDM (opcional)</label>
           <div class="checkbox-grid">
             @for (prod of productos; track prod.id) {
               <label class="checkbox-card" [class.selected]="estaSeleccionado(prod.id)">
@@ -145,9 +147,11 @@
                 >
                 <span class="checkbox-info">
                   <strong>{{ prod.codigo }} · {{ prod.nombre }}</strong>
-                  <small>{{ prod.categoria }} — Stock disponible: {{ prod.stock }}</small>
+                  <small>{{ prod.categoria }} — Stock disponible: {{ prod.stock }} u.</small>
                 </span>
               </label>
+            } @empty {
+              <span class="hint">No hay productos de mantenimiento (PDM) con stock disponible.</span>
             }
           </div>
         </div>
@@ -160,14 +164,14 @@
 
       @if (enviado) {
         <div class="success-message">
-          ✓ Orden de mantenimiento y sus detalles registrados en PostgreSQL. Redirigiendo...
+          ✓ Orden de mantenimiento registrada en PostgreSQL y equipo bloqueado en taller. Redirigiendo...
         </div>
       }
 
       <div class="form-actions">
-        <a routerLink=".." class="btn btn-secondary">Cancelar</a>
+        <a routerLink="/mantenimiento" class="btn btn-secondary">Cancelar</a>
         <button type="submit" class="btn btn-primary" [disabled]="guardando">
-          {{ guardando ? 'Guardando...' : 'Programar mantenimiento →' }}
+          {{ guardando ? 'Programando orden...' : 'Programar mantenimiento →' }}
         </button>
       </div>
 

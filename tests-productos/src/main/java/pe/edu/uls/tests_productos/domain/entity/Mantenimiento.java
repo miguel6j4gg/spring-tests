@@ -32,7 +32,11 @@ public class Mantenimiento {
     private LocalDate fechaProgramada;
     private LocalDate fechaRealizado;
     private String tipo;
+
+    @Column(length = 1000)
     private String observaciones;
+
+    private Integer estadoOrden; // 1 = Programado, 2 = Realizado, 3 = Cancelado
 
     @ManyToOne
     @JoinColumn(name = "equipo_id", nullable = false)
@@ -100,6 +104,14 @@ public class Mantenimiento {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    public Integer getEstadoOrden() {
+        return estadoOrden;
+    }
+
+    public void setEstadoOrden(Integer estadoOrden) {
+        this.estadoOrden = estadoOrden;
     }
 
     public Equipo getEquipo() {

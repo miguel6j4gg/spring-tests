@@ -25,8 +25,10 @@ public class MantenimientoDetalle {
 
     private int cantidad;
 
+    @jakarta.persistence.Column(length = 1000)
     private String descripcion;
 
+    @jakarta.persistence.Column(length = 1000)
     private String observaciones;
 
     @ManyToOne

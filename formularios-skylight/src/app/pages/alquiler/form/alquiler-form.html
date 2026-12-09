@@ -179,7 +179,7 @@
         </div>
 
         <div class="field full">
-          <label>Productos y accesorios complementarios (opcional)</label>
+          <label>Accesorios complementarios para alquiler — ACAL (opcional)</label>
           <div class="checkbox-grid">
             @for (prod of productosDisponibles; track prod.id) {
               <label class="checkbox-card" [class.selected]="estaSeleccionado(prod.id)">
@@ -193,6 +193,8 @@
                   <small>{{ prod.categoria }} — ${{ prod.precio }} (Stock: {{ prod.stock }})</small>
                 </span>
               </label>
+            } @empty {
+              <span class="hint">No hay accesorios de alquiler (ACAL) con stock disponible en este momento.</span>
             }
           </div>
         </div>

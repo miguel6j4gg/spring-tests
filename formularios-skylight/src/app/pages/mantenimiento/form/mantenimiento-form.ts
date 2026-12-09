@@ -80,12 +80,12 @@ export class MantenimientoForm implements OnInit {
     forkJoin({
       equipos: this.equipoService.listar(),
       empleados: this.catalogoService.listarEmpleados(),
-      productos: this.catalogoService.listarProductos()
+      productos: this.catalogoService.listarProductosMantenimiento()
     }).subscribe({
       next: ({ equipos, empleados, productos }) => {
-        this.equipos = equipos;
-        this.empleados = empleados;
-        this.productos = productos;
+        this.equipos = equipos.filter((e) => e.estado !== 0);
+        this.empleados = empleados.filter((emp) => emp.estado === 1);
+        this.productos = productos.filter((p) => p.estado === 1 && p.stock > 0);
         this.cargandoCatalogos = false;
         this.cdr.markForCheck();
       },
@@ -102,6 +102,19 @@ export class MantenimientoForm implements OnInit {
     const fecha = new Date();
     fecha.setDate(fecha.getDate() + 1);
     return fecha.toLocaleDateString('en-CA');
+  }
+
+  etiquetaEstadoEquipo(estado: number): string {
+    switch (estado) {
+      case 1:
+        return 'Disponible';
+      case 2:
+        return 'ALQUILADO EN OBRA';
+      case 3:
+        return 'En mantenimiento';
+      default:
+        return 'Inactivo';
+    }
   }
 
   alternarProducto(productoId: number, marcado: boolean): void {
@@ -155,7 +168,7 @@ export class MantenimientoForm implements OnInit {
         this.cdr.markForCheck();
         setTimeout(() => {
           this.router.navigate(['/mantenimiento']);
-        }, 1200);
+        }, 1100);
       },
       error: (err: HttpErrorResponse) => {
         this.guardando = false;

@@ -77,7 +77,7 @@ public class TestConsultas {
 
     @Test
     public void testJpql4MantenimientosPorCodigoProducto() {
-        List<Mantenimiento> resultados = consultasService.buscarMantenimientosPorCodigoProducto("PROD-004");
+        List<Mantenimiento> resultados = consultasService.buscarMantenimientosPorCodigoProducto("PDM000001");
         assertNotNull(resultados);
         assertFalse(resultados.isEmpty());
     }

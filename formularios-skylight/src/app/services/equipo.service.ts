@@ -25,4 +25,12 @@ export class EquipoService {
   registrar(request: RequestEquipo): Observable<Equipo> {
     return this.http.post<Equipo>(this.apiUrl, request);
   }
+
+  actualizar(id: number, request: RequestEquipo): Observable<Equipo> {
+    return this.http.put<Equipo>(`${this.apiUrl}/${id}`, request);
+  }
+
+  eliminar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
 }

@@ -1,7 +1,7 @@
 export const API_BASE_URL = 'http://localhost:8080';
 
 // =====================================================
-// EQUIPOS
+// CRUD 1: EQUIPOS
 // =====================================================
 
 export interface Equipo {
@@ -28,7 +28,34 @@ export interface RequestEquipo {
 }
 
 // =====================================================
-// CATÁLOGOS RELACIONADOS (CLIENTES, EMPRESAS, PRODUCTOS, EMPLEADOS)
+// CRUD 2: PRODUCTOS (REPUESTOS, FILTROS Y ACCESORIOS)
+// =====================================================
+
+export interface Producto {
+  id: number;
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  categoria: string;
+  tipoUso?: 'MANTENIMIENTO' | 'ACCESORIO' | string;
+  precio: number;
+  stock: number;
+  estado: number;
+}
+
+export interface RequestProducto {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  categoria: string;
+  tipoUso: 'MANTENIMIENTO' | 'ACCESORIO' | string;
+  precio: number;
+  stock: number;
+  estado: number;
+}
+
+// =====================================================
+// CATÁLOGOS AUXILIARES (CLIENTES, EMPRESAS, EMPLEADOS)
 // =====================================================
 
 export interface Cliente {
@@ -65,17 +92,6 @@ export interface EntidadOpcion {
   tipo: 'Cliente' | 'Empresa';
 }
 
-export interface Producto {
-  id: number;
-  codigo: string;
-  nombre: string;
-  descripcion: string;
-  categoria: string;
-  precio: number;
-  stock: number;
-  estado: number;
-}
-
 export interface Empleado {
   id: number;
   dni: string;
@@ -88,7 +104,7 @@ export interface Empleado {
 }
 
 // =====================================================
-// ALQUILERES (CABECERA - DETALLE)
+// PROCESOS 1 Y 2: ALQUILERES Y DEVOLUCIÓN / LIQUIDACIÓN
 // =====================================================
 
 export interface ProductoAlquiladoResponse {
@@ -166,8 +182,39 @@ export interface RequestActualizarAlquiler {
   horometroRetorno?: number | null;
 }
 
+export interface RequestCancelarAlquiler {
+  motivo: string;
+}
+
+export interface RequestDevolucionAlquiler {
+  fechaRetorno: string;
+  horometroRetorno: number;
+  condicionEquipo: 'CONFORME' | 'CON_FALLA';
+  decisionGarantia: 'DEVOLVER' | 'EJECUTAR';
+  observacionesInspeccion: string;
+  empleadoInspectorId: number | null;
+}
+
+export interface ResponseLiquidacionAlquiler {
+  alquiler: AlquilerResponse;
+  diasPactados: number;
+  diasReales: number;
+  diasMora: number;
+  horasOperadas: number;
+  subtotalEquipos: number;
+  subtotalAccesorios: number;
+  recargoMora: number;
+  montoGarantiaOriginal: number;
+  montoGarantiaDevuelto: number;
+  montoGarantiaEjecutado: number;
+  totalLiquidado: number;
+  condicionEquipo: string;
+  resultadoOperativo: string;
+  mantenimientoCorrectivoId: number | null;
+}
+
 // =====================================================
-// MANTENIMIENTOS (CABECERA - DETALLE)
+// PROCESO 3: MANTENIMIENTO TÉCNICO CON CONSUMO DE REPUESTOS
 // =====================================================
 
 export interface DetalleMantenimientoResponse {
@@ -185,6 +232,7 @@ export interface MantenimientoResponse {
   fechaRealizado: string | null;
   tipo: string;
   observaciones: string;
+  estadoOrden?: number;
   equipoId: number;
   codigoEquipo: string;
   empleadoId: number | null;
@@ -207,4 +255,29 @@ export interface RequestMantenimiento {
   equipoId: number;
   empleadoId: number | null;
   detalles: DetalleMantenimientoRequest[];
+}
+
+export interface RequestEjecutarMantenimiento {
+  fechaRealizado: string | null;
+  informeTecnico: string;
+  nuevoHorometro: number | null;
+  empleadoId: number | null;
+  productoIdsAdicionales?: number[];
+  cantidadAdicional?: number | null;
+}
+
+export interface RequestReprogramarMantenimiento {
+  nuevaFechaProgramada: string;
+  empleadoId: number | null;
+  observaciones: string;
+}
+
+export interface RequestCancelarMantenimiento {
+  motivo: string;
+}
+
+export interface ResponseProductoConsumido {
+  codigoProducto: string;
+  nombreProducto: string;
+  totalUsos: number;
 }

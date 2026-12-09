@@ -2,14 +2,62 @@
   <section class="table-card">
     <div class="table-header">
       <div>
-        <span class="eyebrow">SERVICIO DE ALQUILER</span>
-        <h1>Alquileres registrados</h1>
-        <p>Contratos cabecera-detalle sincronizados con PostgreSQL.</p>
+        <span class="eyebrow">PROCESO DE NEGOCIO 1 · CONTRATACIÓN Y CONCURRENCIA</span>
+        <h1>Contratos de Alquiler de Equipos</h1>
+        <p>Reserva transaccional con bloqueo pesimista (<code>PESSIMISTIC_WRITE</code>), descuento de accesorios y anulación.</p>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn btn-secondary" (click)="cargarDatos()">Actualizar</button>
-        <a routerLink="registrar" class="btn btn-primary">+ Registrar alquiler</a>
+        <button type="button" class="btn btn-secondary" (click)="cargarDatos()">Ver todos</button>
+        <a routerLink="/devolucion" class="btn btn-secondary">Ir a Devolución →</a>
+        <a routerLink="registrar" class="btn btn-primary">+ Nuevo contrato</a>
       </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span>Total contratos</span>
+        <strong>{{ todosLosRegistros.length }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Vigentes en obra</span>
+        <strong>{{ contarPorEstado(1) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Finalizados</span>
+        <strong>{{ contarPorEstado(2) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Cancelados</span>
+        <strong>{{ contarPorEstado(3) }}</strong>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label for="filtroEstadoAlquiler">Estado:</label>
+        <select id="filtroEstadoAlquiler" [(ngModel)]="estadoFiltro" (change)="aplicarFiltroEstado()">
+          <option value="">Todos los estados</option>
+          <option value="1">Vigentes</option>
+          <option value="2">Finalizados</option>
+          <option value="3">Cancelados</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="buscarModeloAlquiler">Modelo de motor:</label>
+        <input
+          id="buscarModeloAlquiler"
+          type="text"
+          placeholder="Ej. Cummins / Caterpillar"
+          [(ngModel)]="modeloBusqueda"
+          (keyup.enter)="buscarPorModelo()"
+        >
+        <button type="button" class="btn btn-secondary btn-sm" (click)="buscarPorModelo()">
+          Filtrar modelo
+        </button>
+      </div>
+
+      <span class="filter-count">{{ registros.length }} contrato(s) en vista</span>
     </div>
 
     @if (mensajeExito) {
@@ -28,20 +76,20 @@
       <table>
         <thead>
           <tr>
-            <th>Código</th>
+            <th>Contrato</th>
             <th>Cliente / Empresa</th>
             <th>RUC / Doc.</th>
             <th>Equipo asignado</th>
-            <th>Periodo</th>
-            <th>Lugar</th>
+            <th>Vigencia</th>
+            <th>Lugar / Obra</th>
             <th>Estado</th>
-            <th>Acciones</th>
+            <th>Operaciones</th>
           </tr>
         </thead>
         <tbody>
           @if (cargando) {
             <tr>
-              <td colspan="8" class="empty">Consultando contratos de alquiler en la base de datos...</td>
+              <td colspan="8" class="empty">Consultando contratos de alquiler en PostgreSQL...</td>
             </tr>
           } @else {
             @for (item of registros; track item.id) {
@@ -53,11 +101,31 @@
                 <td>{{ item.fechaInicio }} al {{ item.fechaFin }}</td>
                 <td>{{ lugarPrincipal(item) }}</td>
                 <td><span [class]="claseEstado(item.estado)">{{ textoEstado(item.estado) }}</span></td>
-                <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+                <td>
+                  <div class="action-group">
+                    <button type="button" class="btn-view" (click)="ver(item)">Ver</button>
+                    @if (item.estado === 1) {
+                      <a
+                        [routerLink]="['/devolucion']"
+                        [queryParams]="{ alquilerId: item.id }"
+                        class="btn-edit"
+                      >
+                        Devolver
+                      </a>
+                      <button
+                        type="button"
+                        class="btn-delete"
+                        (click)="abrirModalCancelar(item)"
+                      >
+                        Cancelar
+                      </button>
+                    }
+                  </div>
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="8" class="empty">No hay alquileres registrados en la base de datos.</td>
+                <td colspan="8" class="empty">No se encontraron contratos de alquiler para el filtro aplicado.</td>
               </tr>
             }
           }
@@ -80,15 +148,18 @@
     <div class="detail"><span>Teléfono</span><strong>{{ telefonoCliente(seleccionado) }}</strong></div>
     <div class="detail"><span>Garantía</span><strong>$ {{ seleccionado.montoGarantia }} ({{ seleccionado.tipoGarantia || 'estándar' }})</strong></div>
     <div class="detail"><span>Estado garantía</span><strong>{{ textoEstadoGarantia(seleccionado.estadoGarantia) }}</strong></div>
+    @if (seleccionado.observacionesGarantia) {
+      <div class="detail full"><span>Detalle garantía / liquidación</span><strong>{{ seleccionado.observacionesGarantia }}</strong></div>
+    }
 
     @for (det of seleccionado.detalles; track det.id) {
       <div class="detail"><span>Equipo alquilado</span><strong>{{ det.codigoEquipo }} — {{ det.nombreEquipo }}</strong></div>
       <div class="detail"><span>Tarifa pactada</span><strong>$ {{ det.precioUnitario }}</strong></div>
-      <div class="detail"><span>Horómetro salida / retorno</span><strong>{{ det.horometroSalida }} h / {{ det.horometroRetorno || 'En curso' }}</strong></div>
+      <div class="detail"><span>Horómetro salida / retorno</span><strong>{{ det.horometroSalida }} h / {{ det.horometroRetorno || 'En obra' }}</strong></div>
       <div class="detail"><span>Lugar de obra</span><strong>{{ det.lugar || '—' }}</strong></div>
       <div class="detail full"><span>Observaciones operativas</span><strong>{{ det.observaciones || 'Sin observaciones' }}</strong></div>
       <div class="detail full">
-        <span>Productos y accesorios asociados ({{ det.productos.length }})</span>
+        <span>Productos y accesorios despachados ({{ det.productos.length }})</span>
         @if (det.productos.length > 0) {
           <div class="chip-list">
             @for (prod of det.productos; track prod.producto.id) {
@@ -102,15 +173,54 @@
     }
 
     @if (seleccionado.estado === 1) {
-      <button
+      <a
         modal-actions
-        type="button"
+        [routerLink]="['/devolucion']"
+        [queryParams]="{ alquilerId: seleccionado.id }"
         class="btn btn-primary"
-        [disabled]="procesando"
-        (click)="finalizarAlquiler(seleccionado)"
+        (click)="cerrar()"
       >
-        {{ procesando ? 'Actualizando...' : 'Finalizar y liberar equipo' }}
-      </button>
+        Procesar devolución e inspección →
+      </a>
     }
+  </app-modal>
+}
+
+@if (porCancelar) {
+  <app-modal
+    [eyebrow]="'FLUJO ALTERNATIVO · ANULACIÓN DE CONTRATO'"
+    [title]="'Cancelar contrato ALQ-' + porCancelar.id"
+    [subtitle]="nombreCliente(porCancelar) + ' — ' + resumenEquipos(porCancelar)"
+    (closed)="cerrarModalCancelar()"
+  >
+    <div class="detail full">
+      <span>Efecto transaccional en PostgreSQL</span>
+      <strong>
+        Al cancelar este contrato vigente, el grupo electrógeno volverá automáticamente a estado
+        <em>Disponible</em>, se liberará la garantía en custodia y se repondrá el stock de todos los accesorios reservados.
+      </strong>
+    </div>
+
+    <div class="field full" style="margin-top: 8px;">
+      <label for="motivoCancelAlq">Motivo de anulación / cancelación *</label>
+      <textarea
+        id="motivoCancelAlq"
+        [(ngModel)]="motivoCancelacion"
+        placeholder="Indique el motivo comercial u operativo de la cancelación (mínimo 5 caracteres)..."
+      ></textarea>
+      @if (errorCancelacion) {
+        <span class="error">{{ errorCancelacion }}</span>
+      }
+    </div>
+
+    <button
+      modal-actions
+      type="button"
+      class="btn btn-danger"
+      [disabled]="procesando"
+      (click)="confirmarCancelacion()"
+    >
+      {{ procesando ? 'Anulando contrato...' : 'Confirmar cancelación' }}
+    </button>
   </app-modal>
 }

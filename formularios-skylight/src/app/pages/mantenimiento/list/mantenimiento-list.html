@@ -2,14 +2,64 @@
   <section class="table-card">
     <div class="table-header">
       <div>
-        <span class="eyebrow">SERVICIO TÉCNICO</span>
-        <h1>Mantenimientos registrados</h1>
-        <p>Órdenes técnicas preventivas y correctivas almacenadas en PostgreSQL.</p>
+        <span class="eyebrow">PROCESO DE NEGOCIO 3 · TALLER Y CONSUMO DE REPUESTOS</span>
+        <h1>Órdenes de Mantenimiento Técnico</h1>
+        <p>Programación, ejecución con descuento transaccional de stock, reprogramación, cancelación y liberación de flota.</p>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn btn-secondary" (click)="cargarDatos()">Actualizar</button>
-        <a routerLink="registrar" class="btn btn-primary">+ Registrar mantenimiento</a>
+        <button type="button" class="btn btn-secondary" (click)="cargarDatos()">Ver todas</button>
+        <a routerLink="registrar" class="btn btn-primary">+ Programar mantenimiento</a>
       </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span>Total órdenes</span>
+        <strong>{{ todosLosRegistros.length }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Programadas / En taller</span>
+        <strong>{{ contarPorEstado(1) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Realizadas</span>
+        <strong>{{ contarPorEstado(2) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Canceladas</span>
+        <strong>{{ contarPorEstado(3) }}</strong>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label for="filtroEstadoMnt">Estado:</label>
+        <select id="filtroEstadoMnt" [(ngModel)]="estadoFiltro" (change)="aplicarFiltroEstado()">
+          <option value="">Todos los estados</option>
+          <option value="1">Programados (En taller)</option>
+          <option value="2">Realizados</option>
+          <option value="3">Cancelados</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filtroTecnicoDni">Técnico:</label>
+        <select id="filtroTecnicoDni" [(ngModel)]="dniFiltro">
+          <option value="">Todos los técnicos</option>
+          @for (emp of empleados; track emp.id) {
+            <option [value]="emp.dni">{{ emp.nombre }} {{ emp.apellido }} ({{ emp.dni }})</option>
+          }
+        </select>
+        <select [(ngModel)]="tipoFiltro">
+          <option value="Preventivo">Preventivo</option>
+          <option value="Correctivo">Correctivo</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="filtrarPorTecnico()">
+          Consultar
+        </button>
+      </div>
+
+      <span class="filter-count">{{ registros.length }} orden(es) en vista</span>
     </div>
 
     @if (mensajeExito) {
@@ -28,20 +78,20 @@
       <table>
         <thead>
           <tr>
-            <th>Código</th>
+            <th>Orden</th>
             <th>Equipo</th>
             <th>Técnico responsable</th>
             <th>Tipo</th>
-            <th>Fecha programada</th>
-            <th>Fecha realizado</th>
+            <th>Programado</th>
+            <th>Ejecutado</th>
             <th>Estado</th>
-            <th>Acciones</th>
+            <th>Operaciones de Taller</th>
           </tr>
         </thead>
         <tbody>
           @if (cargando) {
             <tr>
-              <td colspan="8" class="empty">Consultando mantenimientos en la base de datos...</td>
+              <td colspan="8" class="empty">Consultando órdenes de mantenimiento en PostgreSQL...</td>
             </tr>
           } @else {
             @for (item of registros; track item.id) {
@@ -53,11 +103,20 @@
                 <td>{{ item.fechaProgramada || '—' }}</td>
                 <td>{{ item.fechaRealizado || 'Pendiente' }}</td>
                 <td><span [class]="claseEstado(item)">{{ estadoMantenimiento(item) }}</span></td>
-                <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+                <td>
+                  <div class="action-group">
+                    <button type="button" class="btn-view" (click)="ver(item)">Ver</button>
+                    @if (estadoEfectivo(item) === 1) {
+                      <button type="button" class="btn-edit" (click)="abrirModalEjecutar(item)">Ejecutar</button>
+                      <button type="button" class="btn-view" (click)="abrirModalReprogramar(item)">Reprogramar</button>
+                      <button type="button" class="btn-delete" (click)="abrirModalCancelar(item)">Cancelar</button>
+                    }
+                  </div>
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="8" class="empty">No hay mantenimientos registrados en la base de datos.</td>
+                <td colspan="8" class="empty">No hay órdenes de mantenimiento para el criterio seleccionado.</td>
               </tr>
             }
           }
@@ -82,40 +141,217 @@
     <div class="detail"><span>Fecha programada</span><strong>{{ seleccionado.fechaProgramada || '—' }}</strong></div>
     <div class="detail"><span>Fecha realizado</span><strong>{{ seleccionado.fechaRealizado || 'Pendiente de ejecución' }}</strong></div>
     <div class="detail"><span>Estado actual</span><strong>{{ estadoMantenimiento(seleccionado) }}</strong></div>
-    <div class="detail full"><span>Observaciones generales</span><strong>{{ seleccionado.observaciones || 'Sin observaciones' }}</strong></div>
+    <div class="detail full"><span>Historial / Observaciones</span><strong>{{ seleccionado.observaciones || 'Sin observaciones' }}</strong></div>
 
     @for (det of seleccionado.detalles; track det.id) {
       <div class="detail full">
-        <span>Actividad técnica (Cantidad: {{ det.cantidad }})</span>
+        <span>Actividad técnica (Unidades por repuesto: {{ det.cantidad }})</span>
         <strong>{{ det.descripcion }}</strong>
         @if (det.observaciones) {
           <small style="color: #687786;">Nota técnica: {{ det.observaciones }}</small>
         }
       </div>
       <div class="detail full">
-        <span>Repuestos e insumos utilizados ({{ det.productos.length }})</span>
+        <span>Repuestos e insumos asociados ({{ det.productos.length }})</span>
         @if (det.productos.length > 0) {
           <div class="chip-list">
             @for (prod of det.productos; track prod.id) {
-              <span class="chip">{{ prod.codigo }} · {{ prod.nombre }}</span>
+              <span class="chip">{{ prod.codigo }} · {{ prod.nombre }} (Stock actual: {{ prod.stock }})</span>
             }
           </div>
         } @else {
-          <strong>Sin repuestos adicionales</strong>
+          <strong>Sin repuestos preasignados (pueden añadirse al ejecutar)</strong>
         }
       </div>
     }
 
-    @if (!seleccionado.fechaRealizado) {
+    @if (estadoEfectivo(seleccionado) === 1) {
       <button
         modal-actions
         type="button"
         class="btn btn-primary"
-        [disabled]="procesando"
-        (click)="marcarRealizadoHoy(seleccionado)"
+        (click)="abrirModalEjecutar(seleccionado)"
       >
-        {{ procesando ? 'Guardando...' : 'Marcar como realizado hoy' }}
+        Ejecutar mantenimiento →
       </button>
     }
+  </app-modal>
+}
+
+@if (porEjecutar) {
+  <app-modal
+    [eyebrow]="'EJECUCIÓN TÉCNICA Y CONSUMO DE REPUESTOS · MNT-' + porEjecutar.id"
+    [title]="'Culminar mantenimiento de ' + nombreEquipo(porEjecutar)"
+    [subtitle]="'Descontará stock de repuestos en PostgreSQL y liberará el equipo a Disponible'"
+    (closed)="cerrarModalEjecutar()"
+  >
+    <div class="field">
+      <label>Fecha real de ejecución *</label>
+      <input type="date" [(ngModel)]="fechaEjecucion">
+    </div>
+
+    <div class="field">
+      <label>Horómetro tras pruebas en banco (h)</label>
+      <input
+        type="number"
+        step="0.1"
+        [(ngModel)]="nuevoHorometroEjecucion"
+        [min]="horometroEquipoActual(porEjecutar)"
+      >
+      <span class="hint">Actual: {{ horometroEquipoActual(porEjecutar) }} h</span>
+    </div>
+
+    <div class="field full">
+      <label>Técnico ejecutor responsable *</label>
+      <select [(ngModel)]="tecnicoEjecucionId">
+        <option [ngValue]="null">Seleccione técnico responsable</option>
+        @for (emp of empleados; track emp.id) {
+          <option [ngValue]="emp.id">{{ emp.nombre }} {{ emp.apellido }} — {{ emp.cargo }}</option>
+        }
+      </select>
+    </div>
+
+    @if (tieneRepuestosEnOrden(porEjecutar)) {
+      <div class="detail full">
+        <span>Repuestos preasignados que se descontarán del almacén</span>
+        @for (det of porEjecutar.detalles; track det.id) {
+          <div class="chip-list">
+            @for (p of det.productos; track p.id) {
+              <span class="chip">{{ p.codigo }} · {{ p.nombre }} (-{{ det.cantidad }} u. · Stock: {{ p.stock }})</span>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <div class="field full">
+      <label>Añadir productos de mantenimiento (PDM) instalados durante la intervención (opcional)</label>
+      <div class="checkbox-grid">
+        @for (prod of productosDisponibles; track prod.id) {
+          <label class="checkbox-card" [class.selected]="repuestoAdicionalMarcado(prod.id)">
+            <input
+              type="checkbox"
+              [checked]="repuestoAdicionalMarcado(prod.id)"
+              (change)="alternarRepuestoAdicional(prod.id, $any($event.target).checked)"
+            >
+            <span class="checkbox-info">
+              <strong>{{ prod.codigo }} · {{ prod.nombre }}</strong>
+              <small>Stock disponible: {{ prod.stock }} u.</small>
+            </span>
+          </label>
+        }
+      </div>
+    </div>
+
+    @if (repuestosAdicionales.size > 0) {
+      <div class="field full">
+        <label>Unidades consumidas por cada repuesto adicional *</label>
+        <input type="number" min="1" [(ngModel)]="cantidadRepuestoAdicional">
+      </div>
+    }
+
+    <div class="field full">
+      <label>Informe técnico final de ejecución *</label>
+      <textarea
+        [(ngModel)]="informeTecnicoEjecucion"
+        placeholder="Detalle pruebas de carga, parámetros verificados y conformidad operativa (mínimo 5 caracteres)..."
+      ></textarea>
+      @if (errorModalOperacion) {
+        <span class="error">{{ errorModalOperacion }}</span>
+      }
+    </div>
+
+    <button
+      modal-actions
+      type="button"
+      class="btn btn-primary"
+      [disabled]="procesando"
+      (click)="confirmarEjecucion()"
+    >
+      {{ procesando ? 'Procesando consumo y liberación...' : 'Confirmar ejecución y liberar equipo' }}
+    </button>
+  </app-modal>
+}
+
+@if (porReprogramar) {
+  <app-modal
+    [eyebrow]="'FLUJO ALTERNATIVO · REPROGRAMACIÓN DE TALLER'"
+    [title]="'Reprogramar orden MNT-' + porReprogramar.id"
+    [subtitle]="nombreEquipo(porReprogramar) + ' — Fecha actual: ' + porReprogramar.fechaProgramada"
+    (closed)="cerrarModalReprogramar()"
+  >
+    <div class="field">
+      <label>Nueva fecha programada (posterior a hoy) *</label>
+      <input type="date" [(ngModel)]="nuevaFechaReprogramada">
+    </div>
+
+    <div class="field">
+      <label>Reasignar técnico especialista</label>
+      <select [(ngModel)]="tecnicoReprogramadoId">
+        <option [ngValue]="null">Mantener / Sin técnico</option>
+        @for (emp of empleados; track emp.id) {
+          <option [ngValue]="emp.id">{{ emp.nombre }} {{ emp.apellido }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field full">
+      <label>Motivo / Nota de reprogramación</label>
+      <textarea
+        [(ngModel)]="observacionReprogramacion"
+        placeholder="Ej. Espera de llegada de inyectores importados..."
+      ></textarea>
+      @if (errorModalOperacion) {
+        <span class="error">{{ errorModalOperacion }}</span>
+      }
+    </div>
+
+    <button
+      modal-actions
+      type="button"
+      class="btn btn-primary"
+      [disabled]="procesando"
+      (click)="confirmarReprogramacion()"
+    >
+      {{ procesando ? 'Guardando...' : 'Confirmar reprogramación' }}
+    </button>
+  </app-modal>
+}
+
+@if (porCancelar) {
+  <app-modal
+    [eyebrow]="'FLUJO ALTERNATIVO · CANCELACIÓN DE ORDEN'"
+    [title]="'Cancelar orden MNT-' + porCancelar.id"
+    [subtitle]="nombreEquipo(porCancelar)"
+    (closed)="cerrarModalCancelar()"
+  >
+    <div class="detail full">
+      <span>Efecto transaccional</span>
+      <strong>
+        La orden pasará a estado <em>Cancelado</em> sin descontar ningún repuesto del inventario,
+        y el grupo electrógeno volverá a estado <em>Disponible</em> si no tiene otra orden pendiente.
+      </strong>
+    </div>
+
+    <div class="field full">
+      <label>Motivo de cancelación *</label>
+      <textarea
+        [(ngModel)]="motivoCancelacion"
+        placeholder="Indique el motivo técnico u operativo de cancelación (mínimo 5 caracteres)..."
+      ></textarea>
+      @if (errorModalOperacion) {
+        <span class="error">{{ errorModalOperacion }}</span>
+      }
+    </div>
+
+    <button
+      modal-actions
+      type="button"
+      class="btn btn-danger"
+      [disabled]="procesando"
+      (click)="confirmarCancelacion()"
+    >
+      {{ procesando ? 'Cancelando...' : 'Confirmar cancelación' }}
+    </button>
   </app-modal>
 }

@@ -1,61 +1,88 @@
 <div class="page-container">
 
   <section class="hero">
-    <span class="eyebrow">SKYLIGHT GENERADORES E.I.R.L.</span>
+    <span class="eyebrow">SKYLIGHT GENERADORES E.I.R.L. · FULL-STACK</span>
 
-    <h1>Soluciones energéticas para tu empresa</h1>
+    <h1>Plataforma de Gestión de Flota, Alquiler y Taller</h1>
 
     <p>
-      Gestiona en tiempo real el catálogo de grupos electrógenos,
-      los contratos de alquiler y las órdenes de mantenimiento técnico
-      conectados directamente al servidor y base de datos PostgreSQL.
+      Sistema empresarial integrado en tiempo real con Angular, Spring Boot y PostgreSQL (Neon DB):
+      incluye dos catálogos maestros con CRUD completo y tres procesos transaccionales de negocio con control de concurrencia.
     </p>
   </section>
 
-  <div class="section-heading">
-    <span class="eyebrow">MÓDULOS INTEGRADOS</span>
-    <h2>¿Qué deseas gestionar?</h2>
-    <p>Selecciona un módulo para consultar registros en vivo o crear una nueva operación.</p>
+  <div class="section-heading" style="margin-bottom: 18px;">
+    <span class="eyebrow">ÍTEM A · MANTENIMIENTO DE CATÁLOGOS</span>
+    <h2 style="margin: 6px 0;">Dos CRUD Completos (Registrar, Consultar por ID, Actualizar y Eliminar)</h2>
+  </div>
+
+  <section class="services-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 34px;">
+
+    <a routerLink="/equipos" class="service-card">
+      <span class="service-icon">⚡</span>
+      <h2>CRUD 1: Catálogo de Equipos</h2>
+      <p>
+        Administra la flota de grupos electrógenos: registro de unidades, búsqueda directa por ID y ubicación,
+        actualización técnica y eliminación protegida por integridad referencial.
+      </p>
+      <span class="service-link">Gestionar equipos →</span>
+    </a>
+
+    <a routerLink="/productos" class="service-card">
+      <span class="service-icon">📦</span>
+      <h2>CRUD 2: Catálogo de Productos y Repuestos</h2>
+      <p>
+        Mantenimiento integral de filtros, repuestos, tableros ATS y accesorios con control de stock,
+        consulta por ID, filtrado por categoría, edición y baja segura.
+      </p>
+      <span class="service-link">Gestionar productos →</span>
+    </a>
+
+  </section>
+
+  <div class="section-heading" style="margin-bottom: 18px;">
+    <span class="eyebrow">ÍTEM B · OPERACIONES TRANSACCIONALES</span>
+    <h2 style="margin: 6px 0;">Tres Procesos de Negocio (NO CRUD)</h2>
   </div>
 
   <section class="services-grid">
 
-    <a routerLink="/equipos" class="service-card">
-      <span class="service-icon">⚡</span>
-      <h2>Catálogo de equipos</h2>
-      <p>
-        Consulta la flota de grupos electrógenos, su potencia, horómetro,
-        sede operativa y disponibilidad actual, o registra nuevas unidades.
-      </p>
-      <span class="service-link">Ver equipos →</span>
-    </a>
-
     <a routerLink="/alquiler" class="service-card">
       <span class="service-icon">🚚</span>
-      <h2>Alquiler de equipos</h2>
+      <h2>1. Contratación de Alquiler</h2>
       <p>
-        Administra contratos de alquiler cabecera-detalle con asignación de
-        cliente, equipo disponible, garantía, accesorios y liberación de flota.
+        Reserva de grupos electrógenos con bloqueo pesimista ante disputas simultáneas,
+        custodia de garantía, descuento de stock de accesorios y flujo de cancelación.
       </p>
-      <span class="service-link">Gestionar alquileres →</span>
+      <span class="service-link">Ejecutar proceso 1 →</span>
+    </a>
+
+    <a routerLink="/devolucion" class="service-card">
+      <span class="service-icon">📋</span>
+      <h2>2. Devolución y Liquidación</h2>
+      <p>
+        Inspección técnica de retorno, validación de horómetro, cálculo de mora, reposición de accesorios,
+        liquidación/ejecución de garantía y pase automático a taller por avería.
+      </p>
+      <span class="service-link">Ejecutar proceso 2 →</span>
     </a>
 
     <a routerLink="/mantenimiento" class="service-card">
       <span class="service-icon">🔧</span>
-      <h2>Mantenimiento técnico</h2>
+      <h2>3. Mantenimiento Técnico</h2>
       <p>
-        Registra y supervisa servicios preventivos y correctivos asignando
-        especialistas técnicos, cronograma de fechas e insumos empleados.
+        Programación validando estado de flota, ejecución con descuento transaccional de repuestos,
+        reprogramación, cancelación de órdenes y liberación de equipos a Disponible.
       </p>
-      <span class="service-link">Gestionar mantenimientos →</span>
+      <span class="service-link">Ejecutar proceso 3 →</span>
     </a>
 
   </section>
 
   <div class="notice">
     <strong>Integración Full-Stack activa:</strong>
-    Todas las vistas consultan y persisten información real mediante la API REST
-    en Spring Boot conectada a PostgreSQL (Neon DB).
+    Todas las operaciones aplican validaciones reactivas en Angular, Bean Validation (<code>@Valid</code>) y transacciones ACID
+    en Spring Boot conectadas a PostgreSQL (Neon DB).
   </div>
 
 </div>

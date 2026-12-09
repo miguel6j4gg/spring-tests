@@ -15,7 +15,13 @@ public interface EquipoRepository extends JpaRepository<Equipo, Integer> {
 
     List<Equipo> findByUbicacion(String ubicacion);
 
+    List<Equipo> findByUbicacionIgnoreCase(String ubicacion);
+
     boolean existsByCodigo(String codigo);
+
+    boolean existsByCodigoIgnoreCase(String codigo);
+
+    boolean existsByCodigoIgnoreCaseAndIdNot(String codigo, int id);
 
     // Caso A:
     @Lock(LockModeType.PESSIMISTIC_WRITE)

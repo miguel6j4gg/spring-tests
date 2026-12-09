@@ -1,14 +1,34 @@
 package pe.edu.uls.tests_productos.domain.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import jakarta.persistence.LockModeType;
 import pe.edu.uls.tests_productos.domain.entity.Mantenimiento;
 
 public interface MantenimientoRepository extends JpaRepository<Mantenimiento, Integer> {
+
+    long countByEquipoId(int equipoId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Mantenimiento m WHERE m.id = :id")
+    Optional<Mantenimiento> findByIdWithLock(@Param("id") Integer id);
+
+    @Query("""
+            SELECT COUNT(m) > 0 FROM Mantenimiento m
+            WHERE m.equipo.id = :equipoId
+            AND m.fechaRealizado IS NULL
+            AND (m.estadoOrden IS NULL OR m.estadoOrden = 1)
+            AND (:excluirId IS NULL OR m.id <> :excluirId)
+            """)
+    boolean existeMantenimientoPendienteParaEquipo(
+            @Param("equipoId") int equipoId,
+            @Param("excluirId") Integer excluirId);
 
     @Query("SELECT DISTINCT m FROM Mantenimiento m LEFT JOIN FETCH m.detalles WHERE m.id = :id")
     java.util.Optional<Mantenimiento> findByIdWithDetalles(@Param("id") Integer id);

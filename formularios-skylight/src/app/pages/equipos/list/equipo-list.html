@@ -2,17 +2,52 @@
   <section class="table-card">
     <div class="table-header">
       <div>
-        <span class="eyebrow">FLOTA SKYLIGHT</span>
-        <h1>Equipos registrados</h1>
-        <p>Catálogo de grupos electrógenos sincronizado con PostgreSQL.</p>
+        <span class="eyebrow">CATÁLOGO CRUD 1 · FLOTA SKYLIGHT</span>
+        <h1>Mantenimiento de Equipos</h1>
+        <p>CRUD completo (Registrar, Consultar por ID, Actualizar y Eliminar) sincronizado con PostgreSQL.</p>
       </div>
       <div class="header-actions">
-        <button type="button" class="btn btn-secondary" (click)="cargarEquipos()">Actualizar</button>
+        <button type="button" class="btn btn-secondary" (click)="cargarEquipos()">Ver todos</button>
         <a routerLink="registrar" class="btn btn-primary">+ Registrar equipo</a>
       </div>
     </div>
 
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span>Total en vista</span>
+        <strong>{{ registros.length }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Disponibles</span>
+        <strong>{{ contarPorEstado(1) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>Alquilados</span>
+        <strong>{{ contarPorEstado(2) }}</strong>
+      </div>
+      <div class="kpi-card">
+        <span>En mantenimiento</span>
+        <strong>{{ contarPorEstado(3) }}</strong>
+      </div>
+    </div>
+
     <div class="filter-bar">
+      <div class="filter-group">
+        <label for="buscarEquipoId">Consultar por ID:</label>
+        <input
+          id="buscarEquipoId"
+          type="number"
+          min="1"
+          placeholder="Ej. 1"
+          [(ngModel)]="idBusqueda"
+          (keyup.enter)="consultarPorId()"
+          style="width: 115px;"
+        >
+        <button type="button" class="btn btn-secondary btn-sm" (click)="consultarPorId()">
+          Buscar ID
+        </button>
+      </div>
+
       <div class="filter-group">
         <label for="filtroUbicacion">Sede / Ubicación:</label>
         <select id="filtroUbicacion" [(ngModel)]="ubicacionFiltro" (change)="filtrarPorUbicacion()">
@@ -22,35 +57,46 @@
           }
         </select>
       </div>
+
       <span class="filter-count">{{ registros.length }} equipo(s) en listado</span>
     </div>
 
+    @if (mensajeExito) {
+      <div class="success-message" style="margin-top: 0; margin-bottom: 18px;">
+        ✓ {{ mensajeExito }}
+      </div>
+    }
+
     @if (errorServidor) {
-      <div class="error-message">{{ errorServidor }}</div>
+      <div class="error-message" style="margin-top: 0; margin-bottom: 18px;">
+        {{ errorServidor }}
+      </div>
     }
 
     <div class="table-wrapper">
       <table>
         <thead>
           <tr>
+            <th>ID</th>
             <th>Código</th>
             <th>Equipo</th>
             <th>Modelo</th>
-            <th>Potencia (kW)</th>
-            <th>Horómetro (h)</th>
+            <th>Potencia</th>
+            <th>Horómetro</th>
             <th>Ubicación</th>
             <th>Estado</th>
-            <th>Acciones</th>
+            <th>Acciones CRUD</th>
           </tr>
         </thead>
         <tbody>
           @if (cargando) {
             <tr>
-              <td colspan="8" class="empty">Cargando flota de equipos desde la base de datos...</td>
+              <td colspan="9" class="empty">Cargando catálogo de equipos desde PostgreSQL...</td>
             </tr>
           } @else {
             @for (item of registros; track item.id) {
               <tr>
+                <td>#{{ item.id }}</td>
                 <td><strong>{{ item.codigo }}</strong></td>
                 <td>{{ item.nombre }}</td>
                 <td>{{ item.modelo }}</td>
@@ -58,11 +104,17 @@
                 <td>{{ item.horometro }} h</td>
                 <td>{{ item.ubicacion }}</td>
                 <td><span [class]="claseEstado(item.estado)">{{ textoEstado(item.estado) }}</span></td>
-                <td><button type="button" class="btn-view" (click)="ver(item)">Ver</button></td>
+                <td>
+                  <div class="action-group">
+                    <button type="button" class="btn-view" (click)="ver(item)">Ver</button>
+                    <a [routerLink]="['editar', item.id]" class="btn-edit">Editar</a>
+                    <button type="button" class="btn-delete" (click)="solicitarEliminar(item)">Eliminar</button>
+                  </div>
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="8" class="empty">No hay equipos registrados para el criterio seleccionado.</td>
+                <td colspan="9" class="empty">No hay equipos registrados para el criterio seleccionado.</td>
               </tr>
             }
           }
@@ -74,12 +126,12 @@
 
 @if (seleccionado) {
   <app-modal
-    [eyebrow]="'EQUIPO ' + seleccionado.codigo"
+    [eyebrow]="'CONSULTA POR ID #' + seleccionado.id + ' · ' + seleccionado.codigo"
     [title]="seleccionado.nombre"
     [subtitle]="'Modelo ' + seleccionado.modelo + ' — Sede ' + seleccionado.ubicacion"
     (closed)="cerrar()"
   >
-    <div class="detail"><span>ID interno</span><strong>#{{ seleccionado.id }}</strong></div>
+    <div class="detail"><span>ID interno (PK)</span><strong>#{{ seleccionado.id }}</strong></div>
     <div class="detail"><span>Código patrimonial</span><strong>{{ seleccionado.codigo }}</strong></div>
     <div class="detail"><span>Modelo de motor</span><strong>{{ seleccionado.modelo }}</strong></div>
     <div class="detail"><span>Potencia nominal</span><strong>{{ seleccionado.potencia }} kW</strong></div>
@@ -87,5 +139,41 @@
     <div class="detail"><span>Combustible</span><strong>{{ seleccionado.combustible }}</strong></div>
     <div class="detail"><span>Ubicación actual</span><strong>{{ seleccionado.ubicacion }}</strong></div>
     <div class="detail"><span>Estado operativo</span><strong>{{ textoEstado(seleccionado.estado) }}</strong></div>
+
+    <a
+      modal-actions
+      [routerLink]="['/equipos/editar', seleccionado.id]"
+      class="btn btn-primary"
+      (click)="cerrar()"
+    >
+      Editar equipo
+    </a>
+  </app-modal>
+}
+
+@if (porEliminar) {
+  <app-modal
+    [eyebrow]="'CONFIRMAR ELIMINACIÓN · ID #' + porEliminar.id"
+    [title]="'¿Eliminar equipo ' + porEliminar.codigo + '?'"
+    [subtitle]="porEliminar.nombre + ' (' + porEliminar.modelo + ')'"
+    (closed)="cancelarEliminar()"
+  >
+    <div class="detail full">
+      <span>Advertencia de integridad referencial</span>
+      <strong>
+        Esta acción ejecutará <code>DELETE /equipos/{{ porEliminar.id }}</code> en PostgreSQL.
+        Si el equipo posee contratos de alquiler o mantenimientos asociados, el servidor bloqueará el borrado físico para proteger el historial operativo.
+      </strong>
+    </div>
+
+    <button
+      modal-actions
+      type="button"
+      class="btn btn-danger"
+      [disabled]="procesandoEliminacion"
+      (click)="confirmarEliminar()"
+    >
+      {{ procesandoEliminacion ? 'Eliminando...' : 'Sí, eliminar registro' }}
+    </button>
   </app-modal>
 }
