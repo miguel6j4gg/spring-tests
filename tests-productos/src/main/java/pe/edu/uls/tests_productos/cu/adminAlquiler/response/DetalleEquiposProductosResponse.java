@@ -22,7 +22,8 @@ public record DetalleEquiposProductosResponse(
             int productoId,
             String productoCodigo,
             String productoNombre,
-            double precio
+            double precio,
+            int cantidad
     ) {
     }
 }

@@ -10,6 +10,7 @@ export class ModalComponent {
   @Input() eyebrow = '';
   @Input() title = '';
   @Input() subtitle = '';
+  @Input() size: 'md' | 'lg' = 'md';
 
   @Output() closed = new EventEmitter<void>();
 

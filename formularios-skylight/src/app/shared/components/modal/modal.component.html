@@ -1,5 +1,5 @@
 <div class="modal-backdrop" (click)="cerrar()">
-  <div class="modal" (click)="$event.stopPropagation()">
+  <div class="modal" [class.modal-lg]="size === 'lg'" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <div>
         @if (eyebrow) {

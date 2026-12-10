@@ -51,7 +51,7 @@ export class AlquilerForm implements OnInit {
   entidades: EntidadOpcion[] = [];
   equiposDisponibles: Equipo[] = [];
   productosDisponibles: Producto[] = [];
-  productosSeleccionados = new Set<number>();
+  cantidadesAccesorios = new Map<number, number>();
 
   cargandoCatalogos = true;
   guardando = false;
@@ -114,16 +114,37 @@ export class AlquilerForm implements OnInit {
     }
   }
 
-  alternarProducto(productoId: number, marcado: boolean): void {
+  alternarProducto(producto: Producto, marcado: boolean): void {
     if (marcado) {
-      this.productosSeleccionados.add(productoId);
+      this.cantidadesAccesorios.set(producto.id, 1);
     } else {
-      this.productosSeleccionados.delete(productoId);
+      this.cantidadesAccesorios.delete(producto.id);
     }
   }
 
   estaSeleccionado(productoId: number): boolean {
-    return this.productosSeleccionados.has(productoId);
+    return this.cantidadesAccesorios.has(productoId);
+  }
+
+  obtenerCantidad(productoId: number): number {
+    return this.cantidadesAccesorios.get(productoId) ?? 1;
+  }
+
+  cambiarCantidad(producto: Producto, valorRaw: string | number): void {
+    if (!this.estaSeleccionado(producto.id)) return;
+    const numero = Math.floor(Number(valorRaw));
+    if (!Number.isFinite(numero) || numero < 1) {
+      this.cantidadesAccesorios.set(producto.id, 1);
+      return;
+    }
+    const ajustado = Math.min(Math.max(1, numero), Math.max(1, producto.stock));
+    this.cantidadesAccesorios.set(producto.id, ajustado);
+  }
+
+  ajustarCantidad(producto: Producto, delta: number): void {
+    if (!this.estaSeleccionado(producto.id)) return;
+    const actual = this.obtenerCantidad(producto.id);
+    this.cambiarCantidad(producto, actual + delta);
   }
 
   enviar(): void {
@@ -136,12 +157,15 @@ export class AlquilerForm implements OnInit {
     }
 
     const raw = this.formulario.getRawValue();
-    const idsProductos = Array.from(this.productosSeleccionados);
+    const idsProductos = Array.from(this.cantidadesAccesorios.keys());
     const itemsProductos = idsProductos.map((idProd) => {
       const prod = this.productosDisponibles.find((p) => p.id === idProd);
+      const maxStock = prod ? Math.max(1, prod.stock) : 1;
+      const cant = Math.min(Math.max(1, this.obtenerCantidad(idProd)), maxStock);
       return {
         productoId: idProd,
-        precio: prod ? prod.precio : 0
+        precio: prod ? prod.precio : 0,
+        cantidad: cant
       };
     });
 

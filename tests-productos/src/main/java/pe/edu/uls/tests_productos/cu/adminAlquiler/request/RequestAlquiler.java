@@ -61,9 +61,14 @@ public record RequestAlquiler(
 
                 int productoId,
 
-                Double precio
+                Double precio,
+
+                Integer cantidad
 
         ) {
+            public ProductoAlquilerRequest(int productoId, Double precio) {
+                this(productoId, precio, 1);
+            }
         }
     }
 }

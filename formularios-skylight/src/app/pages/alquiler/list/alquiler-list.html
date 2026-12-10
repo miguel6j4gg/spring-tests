@@ -163,7 +163,9 @@
         @if (det.productos.length > 0) {
           <div class="chip-list">
             @for (prod of det.productos; track prod.producto.id) {
-              <span class="chip">{{ prod.producto.codigo }} · {{ prod.producto.nombre }} (${{ prod.precio }})</span>
+              <span class="chip">
+                {{ prod.producto.codigo }} · {{ prod.producto.nombre }} (x{{ prod.cantidad || 1 }} — ${{ prod.precio }} c/u)
+              </span>
             }
           </div>
         } @else {

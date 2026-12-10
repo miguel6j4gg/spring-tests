@@ -31,6 +31,8 @@ public class AlquilerDetalleProducto {
 
     private double precio;
 
+    private Integer cantidad = 1;
+
     public int getId() {
         return id;
     }
@@ -61,5 +63,13 @@ public class AlquilerDetalleProducto {
 
     public void setPrecio(double precio) {
         this.precio = precio;
+    }
+
+    public int getCantidad() {
+        return cantidad != null && cantidad > 0 ? cantidad : 1;
+    }
+
+    public void setCantidad(Integer cantidad) {
+        this.cantidad = (cantidad != null && cantidad > 0) ? cantidad : 1;
     }
 }

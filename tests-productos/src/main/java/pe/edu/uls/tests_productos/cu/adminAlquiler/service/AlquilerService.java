@@ -215,8 +215,14 @@ public class AlquilerService {
 
         if (detalleRequest.productos() != null && !detalleRequest.productos().isEmpty()) {
             for (RequestAlquiler.DetalleAlquilerRequest.ProductoAlquilerRequest item : detalleRequest.productos()) {
-                Producto producto = reservarProductoAccesorio(item.productoId(), usarBloqueo);
-                detalleProductos.add(detalleProducto(producto, item.precio()));
+                if (item.cantidad() != null && item.cantidad() <= 0) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "La cantidad solicitada del accesorio debe ser mayor a cero");
+                }
+                int cantSolicitada = item.cantidad() != null ? item.cantidad() : 1;
+                Producto producto = reservarProductoAccesorio(item.productoId(), cantSolicitada, usarBloqueo);
+                detalleProductos.add(detalleProducto(producto, item.precio(), cantSolicitada));
             }
             return detalleProductos;
         }
@@ -226,14 +232,14 @@ public class AlquilerService {
                 if (pId == null) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID de producto accesorio inválido");
                 }
-                Producto producto = reservarProductoAccesorio(pId, usarBloqueo);
-                detalleProductos.add(detalleProducto(producto, null));
+                Producto producto = reservarProductoAccesorio(pId, 1, usarBloqueo);
+                detalleProductos.add(detalleProducto(producto, null, 1));
             }
         }
         return detalleProductos;
     }
 
-    private Producto reservarProductoAccesorio(int productoId, boolean usarBloqueo) {
+    private Producto reservarProductoAccesorio(int productoId, int cantidadSolicitada, boolean usarBloqueo) {
         Producto producto = (usarBloqueo
                 ? productoRepository.findByIdWithLock(productoId)
                 : productoRepository.findById(productoId))
@@ -247,25 +253,27 @@ public class AlquilerService {
                     "El accesorio '" + producto.getNombre() + "' se encuentra inactivo para despacho");
         }
 
-        if (producto.getStock() <= 0) {
+        if (producto.getStock() <= 0 || producto.getStock() < cantidadSolicitada) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Cantidad de productos insuficiente. El producto '" + producto.getNombre()
-                            + "' no tiene stock disponible (Stock: " + producto.getStock() + ")");
+                            + "' no cuenta con stock suficiente (Solicitado: " + cantidadSolicitada
+                            + ", Stock: " + producto.getStock() + ")");
         }
 
         if (usarBloqueo) {
-            producto.setStock(producto.getStock() - 1);
+            producto.setStock(producto.getStock() - cantidadSolicitada);
             productoRepository.save(producto);
         }
 
         return producto;
     }
 
-    private AlquilerDetalleProducto detalleProducto(Producto producto, Double precio) {
+    private AlquilerDetalleProducto detalleProducto(Producto producto, Double precio, int cantidad) {
         AlquilerDetalleProducto detalleProducto = new AlquilerDetalleProducto();
         detalleProducto.setProducto(producto);
         detalleProducto.setPrecio(precio != null && precio > 0 ? precio : producto.getPrecio());
+        detalleProducto.setCantidad(cantidad);
         return detalleProducto;
     }
 
@@ -439,7 +447,7 @@ public class AlquilerService {
 
             if (d.getProductos() != null) {
                 for (AlquilerDetalleProducto adp : d.getProductos()) {
-                    subtotalAccesorios += adp.getPrecio();
+                    subtotalAccesorios += adp.getPrecio() * adp.getCantidad();
                 }
             }
 
@@ -537,8 +545,9 @@ public class AlquilerService {
         for (AlquilerDetalleProducto adp : detalle.getProductos()) {
             Producto prod = adp.getProducto();
             if (prod != null) {
+                int cantReponer = adp.getCantidad();
                 Producto prodLock = productoRepository.findByIdWithLock(prod.getId()).orElse(prod);
-                prodLock.setStock(prodLock.getStock() + 1);
+                prodLock.setStock(prodLock.getStock() + cantReponer);
                 productoRepository.save(prodLock);
             }
         }
@@ -692,7 +701,8 @@ public class AlquilerService {
                                             p.getProducto().getId(),
                                             p.getProducto().getCodigo(),
                                             p.getProducto().getNombre(),
-                                            p.getPrecio()))
+                                            p.getPrecio(),
+                                            p.getCantidad()))
                                     .toList()
                             : List.of();
 
@@ -737,7 +747,8 @@ public class AlquilerService {
                         ? detalle.getProductos().stream()
                                 .map(detalleProducto -> new ResponseAlquiler.DetalleAlquilerResponse.ProductoAlquiladoResponse(
                                         convertirProducto(detalleProducto.getProducto()),
-                                        detalleProducto.getPrecio()))
+                                        detalleProducto.getPrecio(),
+                                        detalleProducto.getCantidad()))
                                 .toList()
                         : List.of();
 

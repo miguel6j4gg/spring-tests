@@ -1,6 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
@@ -17,7 +17,7 @@ import { ModalComponent } from '../../shared/components/modal/modal.component';
 @Component({
   selector: 'app-devolucion',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ModalComponent],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, ModalComponent],
   templateUrl: './devolucion.html',
   styleUrl: './devolucion.css'
 })
@@ -33,12 +33,15 @@ export class Devolucion implements OnInit {
   empleados: Empleado[] = [];
   mapaEntidades = new Map<number, EntidadOpcion>();
 
+  filtroBusqueda = '';
+
   contratoSeleccionado: AlquilerResponse | null = null;
   actaLiquidacion: ResponseLiquidacionAlquiler | null = null;
   historicoSeleccionado: AlquilerResponse | null = null;
 
   cargando = true;
   procesando = false;
+  errorCarga = '';
   errorServidor = '';
 
   formulario = this.fb.group({
@@ -61,7 +64,7 @@ export class Devolucion implements OnInit {
 
   cargarDatos(preseleccionId: number | null = null): void {
     this.cargando = true;
-    this.errorServidor = '';
+    this.errorCarga = '';
 
     forkJoin({
       alquileres: this.alquilerService.listar(),
@@ -82,22 +85,15 @@ export class Devolucion implements OnInit {
         if (preseleccionId) {
           const encontrado = this.alquileresVigentes.find((a) => a.id === preseleccionId) ?? null;
           if (encontrado) {
-            this.formulario.patchValue({ alquilerId: encontrado.id });
-            this.seleccionarContrato(encontrado);
+            this.abrirModalDevolucion(encontrado);
           }
-        } else if (this.alquileresVigentes.length > 0 && !this.contratoSeleccionado) {
-          const primero = this.alquileresVigentes[0];
-          this.formulario.patchValue({ alquilerId: primero.id });
-          this.seleccionarContrato(primero);
-        } else {
-          this.contratoSeleccionado = null;
         }
 
         this.cargando = false;
         this.cdr.markForCheck();
       },
       error: () => {
-        this.errorServidor =
+        this.errorCarga =
           'No se pudieron cargar los contratos vigentes desde http://localhost:8080/alquileres.';
         this.cargando = false;
         this.cdr.markForCheck();
@@ -105,38 +101,60 @@ export class Devolucion implements OnInit {
     });
   }
 
-  alCambiarContrato(): void {
-    const id = Number(this.formulario.get('alquilerId')?.value);
-    const contrato = this.alquileresVigentes.find((a) => a.id === id) ?? null;
-    this.actaLiquidacion = null;
-    this.errorServidor = '';
-    if (contrato) {
-      this.seleccionarContrato(contrato);
-    } else {
-      this.contratoSeleccionado = null;
-    }
+  get vigentesFiltrados(): AlquilerResponse[] {
+    const q = this.filtroBusqueda.trim().toLowerCase();
+    if (!q) return this.alquileresVigentes;
+    return this.alquileresVigentes.filter((alq) => {
+      const codigoContrato = `alq-${alq.id}`;
+      const cliente = this.nombreCliente(alq).toLowerCase();
+      const doc = this.documentoCliente(alq).toLowerCase();
+      const equipos = this.resumenEquipos(alq).toLowerCase();
+      const lugar = (alq.detalles?.[0]?.lugar ?? '').toLowerCase();
+      return (
+        codigoContrato.includes(q) ||
+        cliente.includes(q) ||
+        doc.includes(q) ||
+        equipos.includes(q) ||
+        lugar.includes(q)
+      );
+    });
   }
 
-  private seleccionarContrato(contrato: AlquilerResponse): void {
+  abrirModalDevolucion(contrato: AlquilerResponse): void {
+    this.historicoSeleccionado = null;
+    this.errorServidor = '';
     this.contratoSeleccionado = contrato;
+
     const salida = this.horometroSalidaActual;
     const fechaSugerida = this.obtenerFechaHoraRetornoSugerida(contrato.fechaInicio);
 
-    this.formulario.patchValue({
+    this.formulario.reset({
+      alquilerId: contrato.id,
       fechaRetorno: fechaSugerida,
       horometroRetorno: Number((salida + 24).toFixed(1)),
       condicionEquipo: 'CONFORME',
       decisionGarantia: 'DEVOLVER',
+      empleadoInspectorId: null,
       observacionesInspeccion: ''
     });
+    this.formulario.get('decisionGarantia')?.enable();
+  }
+
+  cerrarModalDevolucion(): void {
+    if (this.procesando) return;
+    this.contratoSeleccionado = null;
+    this.errorServidor = '';
   }
 
   alCambiarCondicion(): void {
     const cond = this.formulario.get('condicionEquipo')?.value;
+    const controlGarantia = this.formulario.get('decisionGarantia');
     if (cond === 'CON_FALLA') {
-      this.formulario.patchValue({ decisionGarantia: 'EJECUTAR' });
+      controlGarantia?.setValue('EJECUTAR');
+      controlGarantia?.disable();
     } else {
-      this.formulario.patchValue({ decisionGarantia: 'DEVOLVER' });
+      controlGarantia?.enable();
+      controlGarantia?.setValue('DEVOLVER');
     }
   }
 
@@ -221,6 +239,14 @@ export class Devolucion implements OnInit {
   resumenEquipos(item: AlquilerResponse): string {
     if (!item.detalles || item.detalles.length === 0) return 'Sin equipo';
     return item.detalles.map((d) => `${d.codigoEquipo} (${d.nombreEquipo})`).join(', ');
+  }
+
+  totalUnidadesAccesorios(item: AlquilerResponse): number {
+    if (!item.detalles) return 0;
+    return item.detalles.reduce((acc, det) => {
+      const sub = (det.productos ?? []).reduce((s, p) => s + (p.cantidad || 1), 0);
+      return acc + sub;
+    }, 0);
   }
 
   textoEstadoGarantia(estado: number | null): string {

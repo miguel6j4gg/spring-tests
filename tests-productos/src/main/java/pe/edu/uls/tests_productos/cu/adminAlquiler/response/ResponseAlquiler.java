@@ -41,7 +41,8 @@ public record ResponseAlquiler(
 
         public record ProductoAlquiladoResponse(
                 ResponseProducto producto,
-                double precio) {
+                double precio,
+                int cantidad) {
         }
     }
 }

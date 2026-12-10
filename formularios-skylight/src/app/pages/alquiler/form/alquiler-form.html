@@ -182,17 +182,54 @@
           <label>Accesorios complementarios para alquiler — ACAL (opcional)</label>
           <div class="checkbox-grid">
             @for (prod of productosDisponibles; track prod.id) {
-              <label class="checkbox-card" [class.selected]="estaSeleccionado(prod.id)">
-                <input
-                  type="checkbox"
-                  [checked]="estaSeleccionado(prod.id)"
-                  (change)="alternarProducto(prod.id, $any($event.target).checked)"
-                >
-                <span class="checkbox-info">
-                  <strong>{{ prod.codigo }} · {{ prod.nombre }}</strong>
-                  <small>{{ prod.categoria }} — ${{ prod.precio }} (Stock: {{ prod.stock }})</small>
-                </span>
-              </label>
+              <div class="checkbox-card has-qty" [class.selected]="estaSeleccionado(prod.id)">
+                <label class="checkbox-main">
+                  <input
+                    type="checkbox"
+                    [checked]="estaSeleccionado(prod.id)"
+                    (change)="alternarProducto(prod, $any($event.target).checked)"
+                  >
+                  <span class="checkbox-info">
+                    <strong>{{ prod.codigo }} · {{ prod.nombre }}</strong>
+                    <small>{{ prod.categoria }} — ${{ prod.precio }} c/u (Stock: {{ prod.stock }})</small>
+                  </span>
+                </label>
+
+                @if (estaSeleccionado(prod.id)) {
+                  <div class="checkbox-qty">
+                    <span class="qty-label">Cant.</span>
+                    <div class="qty-controls">
+                      <button
+                        type="button"
+                        class="qty-btn"
+                        [disabled]="obtenerCantidad(prod.id) <= 1"
+                        (click)="ajustarCantidad(prod, -1)"
+                        aria-label="Disminuir cantidad"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        class="qty-input"
+                        min="1"
+                        [max]="prod.stock"
+                        [value]="obtenerCantidad(prod.id)"
+                        (change)="cambiarCantidad(prod, $any($event.target).value)"
+                        aria-label="Cantidad de accesorio"
+                      >
+                      <button
+                        type="button"
+                        class="qty-btn"
+                        [disabled]="obtenerCantidad(prod.id) >= prod.stock"
+                        (click)="ajustarCantidad(prod, 1)"
+                        aria-label="Aumentar cantidad"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
             } @empty {
               <span class="hint">No hay accesorios de alquiler (ACAL) con stock disponible en este momento.</span>
             }

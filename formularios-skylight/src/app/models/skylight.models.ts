@@ -110,6 +110,7 @@ export interface Empleado {
 export interface ProductoAlquiladoResponse {
   producto: Producto;
   precio: number;
+  cantidad: number;
 }
 
 export interface DetalleAlquilerResponse {
@@ -147,7 +148,7 @@ export interface AlquilerResponse {
 export interface DetalleAlquilerRequest {
   equipoId: number;
   productoIds: number[];
-  productos: { productoId: number; precio: number }[];
+  productos: { productoId: number; precio: number; cantidad: number }[];
   cantidad: number;
   precioUnitario: number;
   horometroSalida: number;
