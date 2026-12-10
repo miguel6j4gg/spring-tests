@@ -25,6 +25,7 @@ export class EquipoForm implements OnInit {
   guardando = false;
   enviado = false;
   errorServidor = '';
+  estadoOriginal: number | null = null;
 
   formulario = this.fb.group({
     codigo: ['', [
@@ -78,6 +79,8 @@ export class EquipoForm implements OnInit {
 
     this.equipoService.obtenerPorId(id).subscribe({
       next: (equipo) => {
+        const estadoActual = equipo.estado ?? 1;
+        this.estadoOriginal = estadoActual;
         this.formulario.patchValue({
           codigo: equipo.codigo,
           nombre: equipo.nombre,
@@ -86,8 +89,16 @@ export class EquipoForm implements OnInit {
           horometro: equipo.horometro,
           combustible: equipo.combustible || 'Diesel',
           ubicacion: equipo.ubicacion,
-          estado: equipo.estado ?? 1
+          estado: estadoActual
         });
+        // Solo Disponible (1) o Inactivo (0) permiten cambio manual.
+        // Alquilado (2) y En mantenimiento (3) quedan bloqueados.
+        const controlEstado = this.formulario.get('estado');
+        if (estadoActual === 1 || estadoActual === 0) {
+          controlEstado?.enable();
+        } else {
+          controlEstado?.disable();
+        }
         this.cargandoRegistro = false;
         this.cdr.markForCheck();
       },
@@ -120,7 +131,14 @@ export class EquipoForm implements OnInit {
       horometro: Number(raw.horometro),
       combustible: raw.combustible ?? 'Diesel',
       ubicacion: (raw.ubicacion ?? '').trim(),
-      estado: Number(raw.estado)
+      // Al registrar, el estado es siempre Disponible (1).
+      // Al editar, solo Disponible (1) o Inactivo (0) permiten cambio;
+      // Alquilado (2) y En mantenimiento (3) conservan su estado original.
+      estado: !this.modoEdicion
+        ? 1
+        : this.estadoEditable
+          ? Number(raw.estado)
+          : (this.estadoOriginal ?? Number(raw.estado))
     };
 
     this.guardando = true;
@@ -153,5 +171,23 @@ export class EquipoForm implements OnInit {
   tieneError(campo: string): boolean {
     const control = this.formulario.get(campo);
     return !!control && control.invalid && control.touched;
+  }
+
+  get estadoEditable(): boolean {
+    return (
+      this.estadoOriginal === null ||
+      this.estadoOriginal === 1 ||
+      this.estadoOriginal === 0
+    );
+  }
+
+  textoEstado(valor: number | null): string {
+    switch (valor) {
+      case 1: return 'Disponible';
+      case 2: return 'Alquilado';
+      case 3: return 'En mantenimiento';
+      case 0: return 'Inactivo / Baja';
+      default: return '—';
+    }
   }
 }

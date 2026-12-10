@@ -109,28 +109,50 @@
 
         <div class="field">
           <label>Sede / Ubicación *</label>
-          <input
-            type="text"
+          <select
             formControlName="ubicacion"
-            placeholder="Ej. Lima, Arequipa, Cusco"
             [class.invalid]="tieneError('ubicacion')"
           >
+            <option value="" disabled>Seleccione una sede</option>
+            <option value="Lima">Lima</option>
+            <option value="Arequipa">Arequipa</option>
+            <option value="Cusco">Cusco</option>
+          </select>
           @if (tieneError('ubicacion')) {
-            <span class="error">Indique la ciudad o sede donde se ubica el equipo.</span>
+            <span class="error">Seleccione la sede donde se ubica el equipo.</span>
           }
         </div>
 
-        <div class="field">
-          <label>Estado operativo *</label>
-          <select formControlName="estado">
-            <option [ngValue]="1">Disponible</option>
-            <option [ngValue]="2">Alquilado</option>
-            <option [ngValue]="3">En mantenimiento</option>
-            <option [ngValue]="0">Inactivo / Baja</option>
-          </select>
-        </div>
+        @if (modoEdicion) {
+          @if (estadoEditable) {
+            <div class="field">
+              <label>Estado operativo *</label>
+              <select formControlName="estado">
+                <option [ngValue]="1">Disponible</option>
+                <option [ngValue]="2">Alquilado</option>
+                <option [ngValue]="3">En mantenimiento</option>
+                <option [ngValue]="0">Inactivo / Baja</option>
+              </select>
+            </div>
+          } @else {
+            <div class="field">
+              <label>Estado operativo</label>
+              <input
+                type="text"
+                [value]="textoEstado(estadoOriginal)"
+                disabled
+                readonly
+              >
+              <span class="hint">El equipo está en estado "{{ textoEstado(estadoOriginal) }}" y no puede modificarse manualmente. Se actualiza automáticamente al finalizar el alquiler o mantenimiento.</span>
+            </div>
+          }
+        }
 
       </div>
+
+      @if (!modoEdicion) {
+        <div class="notice">El nuevo equipo se registrará con estado <strong>Disponible</strong>.</div>
+      }
 
       @if (errorServidor) {
         <div class="error-message">{{ errorServidor }}</div>

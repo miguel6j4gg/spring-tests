@@ -36,6 +36,9 @@ public class EquipoService {
     public Equipo registrarEquipo(Equipo equipo) {
         normalizarYValidar(equipo);
 
+        // Todo equipo nuevo ingresa como Disponible (1), sin excepción.
+        equipo.setEstado(1);
+
         if (repoEquipo.existsByCodigoIgnoreCase(equipo.getCodigo())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
